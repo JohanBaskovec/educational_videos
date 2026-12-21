@@ -22,7 +22,7 @@ shaders: $(SHADERS_SPV)
 $(TARGET): $(SRCS) src/math3d.h src/mesh.h src/vk_engine.h src/hud_cairo.h src/scene.h $(SHADERS_SPV)
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 
-$(MUSIC_TARGET): src/music_gen.c
+$(MUSIC_TARGET): src/music_gen.c src/synth_dsp.h src/music_tracks.h
 	$(CC) -std=c11 -O3 -ffast-math -Wall -Wextra src/music_gen.c -o $(MUSIC_TARGET) -lm
 
 $(SFX_TARGET): src/sfx_gen.c
