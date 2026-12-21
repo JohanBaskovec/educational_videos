@@ -1,14 +1,14 @@
 /*
- * Pure C11 Procedural Chill/Atmospheric Ambient Music Synthesizer
+ * Pure C11 Procedural Upbeat Science / Electronic Music Synthesizer
  * Zero external audio libraries — standard C11 + <math.h> only.
  *
- * Generates a warm, evolving 48 kHz 16-bit stereo WAV soundtrack designed
- * for learning videos:
- *   - Detuned analog warm pads through a breathing 2-pole SVF low-pass filter
- *   - Soft FM/Rhodes electric-piano chords & crystalline plucks
- *   - Round sub-bass & gentle low-passed rhythmic pulse across chapters
- *   - Stereo dotted-eighth ping-pong delay + Schroeder/Freeverb stereo reverb
- *   - Soft analog tanh limiter + peak normalization & smooth fade-in/out
+ * 108 BPM in D Major — upbeat, curious, Kurzgesagt-inspired learning vibe:
+ *   - Soft punchy electronic drum kit (warm kick, crisp rim-clap, swung hi-hats)
+ *   - Syncopated bouncy plucky synth bass with SVF filter envelope
+ *   - Bright marimba/kalimba-style 16th/8th arpeggios + catchy flute-synth melody
+ *   - Warm detuned pads with subtle kick sidechain ducking
+ *   - Stereo dotted-8th ping-pong delay + Abbey Road high-passed stereo reverb
+ *   - Clean YouTube-ready mastering (~ -14.5 LUFS, zero clipping)
  */
 
 #include <stdio.h>
@@ -28,10 +28,6 @@ static inline double clampd(double x, double a, double b) {
     return x < a ? a : (x > b ? b : x);
 }
 
-static inline double lerpd(double a, double b, double t) {
-    return a + (b - a) * t;
-}
-
 static inline double smoothstepd(double e0, double e1, double x) {
     double t = clampd((x - e0) / (e1 - e0), 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
@@ -41,48 +37,46 @@ static inline double midi_to_hz(double midi) {
     return 440.0 * pow(2.0, (midi - 69.0) / 12.0);
 }
 
-static uint32_t g_rng = 0x13579BDFu;
+static uint32_t g_rng = 0x2468ACE1u;
 static inline double rand_bipolar(void) {
     g_rng = g_rng * 1664525u + 1013904223u;
     return ((double)(int32_t)g_rng) / 2147483648.0;
 }
 
 // ---------------------------------------------------------------------------
-// 2-Pole Chamberlin State-Variable Low-Pass Filter (Warm Analog Resonance)
+// 2-Pole Chamberlin State-Variable Filter (Low-Pass / Band-Pass / High-Pass)
 // ---------------------------------------------------------------------------
 typedef struct {
     double lp, bp;
 } SvfFilter;
 
-static inline double svf_lowpass(SvfFilter *f, double in, double cutoff_hz, double q) {
-    double fc = clampd(cutoff_hz, 40.0, SAMPLE_RATE * 0.22);
+static inline double svf_step(SvfFilter *f, double in, double cutoff_hz, double q, int mode) {
+    double fc = clampd(cutoff_hz, 35.0, SAMPLE_RATE * 0.24);
     double g = 2.0 * sin(M_PI * fc / SAMPLE_RATE);
-    double damp = 1.0 / clampd(q, 0.5, 4.0);
+    double damp = 1.0 / clampd(q, 0.5, 5.0);
     double hp = in - f->lp - damp * f->bp;
     f->bp += g * hp;
     f->lp += g * f->bp;
-    return f->lp;
+    if (mode == 0) return f->lp;
+    if (mode == 1) return f->bp;
+    return hp;
 }
 
 // ---------------------------------------------------------------------------
-// Stereo Algorithmic Reverb (4 Comb + 2 Allpass per channel, Freeverb-style)
+// Stereo Algorithmic Reverb (Freeverb-style 4 Comb + 2 Allpass per channel)
 // ---------------------------------------------------------------------------
 #define NUM_COMBS 4
 #define NUM_ALLPASS 2
 
 typedef struct {
     float *buf;
-    int size;
-    int idx;
-    float damp_state;
-    float feedback;
-    float damp;
+    int size, idx;
+    float damp_state, feedback, damp;
 } CombFilter;
 
 typedef struct {
     float *buf;
-    int size;
-    int idx;
+    int size, idx;
     float feedback;
 } AllpassFilter;
 
@@ -93,11 +87,7 @@ typedef struct {
 
 static void comb_init(CombFilter *c, int size, float fb, float damp) {
     c->buf = (float *)calloc((size_t)size, sizeof(float));
-    c->size = size;
-    c->idx = 0;
-    c->damp_state = 0.0f;
-    c->feedback = fb;
-    c->damp = damp;
+    c->size = size; c->idx = 0; c->damp_state = 0.0f; c->feedback = fb; c->damp = damp;
 }
 
 static inline float comb_process(CombFilter *c, float in) {
@@ -110,9 +100,7 @@ static inline float comb_process(CombFilter *c, float in) {
 
 static void ap_init(AllpassFilter *a, int size, float fb) {
     a->buf = (float *)calloc((size_t)size, sizeof(float));
-    a->size = size;
-    a->idx = 0;
-    a->feedback = fb;
+    a->size = size; a->idx = 0; a->feedback = fb;
 }
 
 static inline float ap_process(AllpassFilter *a, float in) {
@@ -124,19 +112,17 @@ static inline float ap_process(AllpassFilter *a, float in) {
 }
 
 static void reverb_init(StereoReverb *rv) {
-    // Prime-ish delay lengths scaled for 48 kHz, offset between L and R for lush stereo width!
-    const int comb_len_l[NUM_COMBS] = { 1687, 1933, 2179, 2411 };
-    const int comb_len_r[NUM_COMBS] = { 1721, 1973, 2213, 2459 };
-    const int ap_len_l[NUM_ALLPASS] = { 347, 113 };
-    const int ap_len_r[NUM_ALLPASS] = { 379, 131 };
-
+    const int cl[NUM_COMBS] = { 1559, 1789, 2027, 2267 };
+    const int cr[NUM_COMBS] = { 1597, 1823, 2063, 2309 };
+    const int al[NUM_ALLPASS] = { 337, 109 };
+    const int ar[NUM_ALLPASS] = { 367, 127 };
     for (int i = 0; i < NUM_COMBS; i++) {
-        comb_init(&rv->combL[i], comb_len_l[i], 0.84f, 0.38f);
-        comb_init(&rv->combR[i], comb_len_r[i], 0.84f, 0.38f);
+        comb_init(&rv->combL[i], cl[i], 0.80f, 0.36f);
+        comb_init(&rv->combR[i], cr[i], 0.80f, 0.36f);
     }
     for (int i = 0; i < NUM_ALLPASS; i++) {
-        ap_init(&rv->apL[i], ap_len_l[i], 0.5f);
-        ap_init(&rv->apR[i], ap_len_r[i], 0.5f);
+        ap_init(&rv->apL[i], al[i], 0.5f);
+        ap_init(&rv->apR[i], ar[i], 0.5f);
     }
 }
 
@@ -149,51 +135,42 @@ static inline void reverb_process(StereoReverb *rv, float inL, float inR, float 
     float mono = (inL + inR) * 0.35f;
     float sL = 0.0f, sR = 0.0f;
     for (int i = 0; i < NUM_COMBS; i++) {
-        sL += comb_process(&rv->combL[i], mono + inL * 0.15f);
-        sR += comb_process(&rv->combR[i], mono + inR * 0.15f);
+        sL += comb_process(&rv->combL[i], mono + inL * 0.16f);
+        sR += comb_process(&rv->combR[i], mono + inR * 0.16f);
     }
     for (int i = 0; i < NUM_ALLPASS; i++) {
         sL = ap_process(&rv->apL[i], sL);
         sR = ap_process(&rv->apR[i], sR);
     }
-    *outL = sL * 0.28f;
-    *outR = sR * 0.28f;
+    *outL = sL * 0.25f;
+    *outR = sR * 0.25f;
 }
 
 // ---------------------------------------------------------------------------
-// Stereo Ping-Pong Tape Delay (Low-passed feedback for dreamy ambient tails)
+// Tempo-Synced Stereo Ping-Pong Delay (Dotted 8th & Quarter)
 // ---------------------------------------------------------------------------
 typedef struct {
     float *bufL, *bufR;
-    int lenL, lenR;
-    int idxL, idxR;
+    int lenL, lenR, idxL, idxR;
     float lpL, lpR;
 } PingPongDelay;
 
 static void delay_init(PingPongDelay *d, int samplesL, int samplesR) {
     d->bufL = (float *)calloc((size_t)samplesL, sizeof(float));
     d->bufR = (float *)calloc((size_t)samplesR, sizeof(float));
-    d->lenL = samplesL;
-    d->lenR = samplesR;
-    d->idxL = 0;
-    d->idxR = 0;
-    d->lpL = 0.0f;
-    d->lpR = 0.0f;
+    d->lenL = samplesL; d->lenR = samplesR;
+    d->idxL = d->idxR = 0; d->lpL = d->lpR = 0.0f;
 }
 
-static void delay_free(PingPongDelay *d) {
-    free(d->bufL);
-    free(d->bufR);
-}
+static void delay_free(PingPongDelay *d) { free(d->bufL); free(d->bufR); }
 
 static inline void delay_process(PingPongDelay *d, float inL, float inR, float *outL, float *outR) {
     float dL = d->bufL[d->idxL];
     float dR = d->bufR[d->idxR];
-    // Warm 1-pole low-pass inside feedback loop so echoes mellow out naturally
-    d->lpL += 0.18f * (dL - d->lpL);
-    d->lpR += 0.18f * (dR - d->lpR);
-    d->bufL[d->idxL] = inL + d->lpR * 0.42f;
-    d->bufR[d->idxR] = inR + d->lpL * 0.42f;
+    d->lpL += 0.24f * (dL - d->lpL);
+    d->lpR += 0.24f * (dR - d->lpR);
+    d->bufL[d->idxL] = inL + d->lpR * 0.38f;
+    d->bufR[d->idxR] = inR + d->lpL * 0.38f;
     if (++d->idxL >= d->lenL) d->idxL = 0;
     if (++d->idxR >= d->lenR) d->idxR = 0;
     *outL = d->lpL;
@@ -201,23 +178,23 @@ static inline void delay_process(PingPongDelay *d, float inL, float inR, float *
 }
 
 // ---------------------------------------------------------------------------
-// Polyphonic Soft FM-Rhodes / Crystalline Pluck Voices
+// Polyphonic Pluck / Marimba / Synth Lead Voices
 // ---------------------------------------------------------------------------
-#define MAX_VOICES 24
+#define MAX_VOICES 28
 
 typedef struct {
     int active;
+    int type;       // 0 = bright science marimba/pluck, 1 = soft flute-synth lead, 2 = warm EP chord
     double freq;
     double phase;
     double mod_phase;
     double age;
     double decay;
     double vel;
-    double pan;      // -1..+1
-    double bell_amt; // FM bell brightness
-} PluckVoice;
+    double pan;
+} SynthVoice;
 
-static void trigger_pluck(PluckVoice *voices, double midi, double vel, double decay, double pan, double bell_amt) {
+static void trigger_voice(SynthVoice *voices, int type, double midi, double vel, double decay, double pan) {
     int slot = 0;
     double oldest = -1.0;
     for (int i = 0; i < MAX_VOICES; i++) {
@@ -225,6 +202,7 @@ static void trigger_pluck(PluckVoice *voices, double midi, double vel, double de
         if (voices[i].age > oldest) { oldest = voices[i].age; slot = i; }
     }
     voices[slot].active = 1;
+    voices[slot].type = type;
     voices[slot].freq = midi_to_hz(midi);
     voices[slot].phase = 0.0;
     voices[slot].mod_phase = 0.0;
@@ -232,80 +210,168 @@ static void trigger_pluck(PluckVoice *voices, double midi, double vel, double de
     voices[slot].decay = decay;
     voices[slot].vel = vel;
     voices[slot].pan = pan;
-    voices[slot].bell_amt = bell_amt;
 }
 
 // ---------------------------------------------------------------------------
-// Warm Continuous Pad Voice (3 detuned warm oscillators per chord tone)
+// Plucky Bouncy Synth Bass
 // ---------------------------------------------------------------------------
-#define PAD_NOTES 5
+typedef struct {
+    double freq;
+    double target_freq;
+    double phase;
+    double age;
+    double vel;
+    int active;
+    SvfFilter filt;
+} SynthBass;
+
+static void trigger_bass(SynthBass *b, double midi, double vel) {
+    b->target_freq = midi_to_hz(midi);
+    if (!b->active) b->freq = b->target_freq;
+    b->age = 0.0;
+    b->vel = vel;
+    b->active = 1;
+}
+
+static inline double bass_process(SynthBass *b, double dt) {
+    if (!b->active) return 0.0;
+    b->age += dt;
+    b->freq += (b->target_freq - b->freq) * 0.008; // Quick snappy glide
+    b->phase += TWO_PI * b->freq * dt;
+    if (b->phase > TWO_PI) b->phase -= TWO_PI;
+
+    // Warm rich bass waveform (fundamental + smooth 2nd + gentle 3rd/4th harmonics)
+    double osc = sin(b->phase) * 0.62
+               + sin(2.0 * b->phase) * 0.24
+               + sin(3.0 * b->phase) * 0.10
+               + sin(4.0 * b->phase) * 0.04;
+
+    double amp_env = clampd(b->age / 0.006, 0.0, 1.0) * exp(-b->age / 0.28);
+    double flt_env = exp(-b->age / 0.11);
+    double cutoff = 180.0 + 1050.0 * flt_env;
+    return svf_step(&b->filt, osc * amp_env * b->vel, cutoff, 1.35, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Soft Electronic Drum Kit (Warm Kick + Crisp Rim-Clap + Swung Soft Hi-Hat)
+// ---------------------------------------------------------------------------
+typedef struct {
+    double kick_age, kick_phase, kick_vel;
+    double rim_age, rim_phase, rim_vel;
+    double hat_age, hat_vel, hat_decay;
+    SvfFilter rim_bp;
+    SvfFilter hat_hp;
+} SoftDrums;
+
+static void drums_trigger_kick(SoftDrums *d, double vel) {
+    d->kick_age = 0.0; d->kick_phase = 0.0; d->kick_vel = vel;
+}
+static void drums_trigger_rim(SoftDrums *d, double vel) {
+    d->rim_age = 0.0; d->rim_phase = 0.0; d->rim_vel = vel;
+}
+static void drums_trigger_hat(SoftDrums *d, double vel, double decay) {
+    d->hat_age = 0.0; d->hat_vel = vel; d->hat_decay = decay;
+}
+
+static inline void drums_process(SoftDrums *d, double dt, double *outL, double *outR, double *out_duck) {
+    double dL = 0.0, dR = 0.0;
+
+    // 1. Warm punchy kick (155 Hz -> 46 Hz sweep)
+    double duck = 0.0;
+    if (d->kick_vel > 0.001 && d->kick_age < 0.35) {
+        double p_env = exp(-d->kick_age / 0.032);
+        double a_env = clampd(d->kick_age / 0.002, 0.0, 1.0) * exp(-d->kick_age / 0.115);
+        double hz = 46.0 + 115.0 * p_env;
+        d->kick_phase += TWO_PI * hz * dt;
+        double click = exp(-d->kick_age / 0.004) * 0.18;
+        double k = (sin(d->kick_phase) + click) * a_env * d->kick_vel;
+        dL += k;
+        dR += k;
+        duck = exp(-d->kick_age / 0.095) * d->kick_vel;
+        d->kick_age += dt;
+    }
+
+    // 2. Soft crisp rim-clap (woody 220 Hz pop + soft band-passed snare snap)
+    if (d->rim_vel > 0.001 && d->rim_age < 0.25) {
+        double n_env = exp(-d->rim_age / 0.048);
+        double b_env = exp(-d->rim_age / 0.022);
+        d->rim_phase += TWO_PI * (225.0 + 90.0 * b_env) * dt;
+        double body = sin(d->rim_phase) * b_env * 0.45;
+        double snap = svf_step(&d->rim_bp, rand_bipolar(), 2200.0, 1.1, 1) * n_env * 0.72;
+        double s = (body + snap) * d->rim_vel;
+        dL += s * 0.96;
+        dR += s * 1.04;
+        d->rim_age += dt;
+    }
+
+    // 3. Soft airy hi-hat / shaker tick (high-passed > 7.5 kHz)
+    if (d->hat_vel > 0.001 && d->hat_age < 0.18) {
+        double h_env = clampd(d->hat_age / 0.0015, 0.0, 1.0) * exp(-d->hat_age / d->hat_decay);
+        double tick = svf_step(&d->hat_hp, rand_bipolar(), 8200.0, 0.9, 2) * h_env * d->hat_vel;
+        dL += tick * 1.12;
+        dR += tick * 0.88;
+        d->hat_age += dt;
+    }
+
+    *outL = dL;
+    *outR = dR;
+    *out_duck = duck;
+}
+
+// ---------------------------------------------------------------------------
+// Warm Continuous Pad
+// ---------------------------------------------------------------------------
+#define PAD_NOTES 4
 typedef struct {
     double cur_hz[PAD_NOTES];
     double phase[PAD_NOTES][3];
 } WarmPad;
 
 static inline double warm_osc(double ph) {
-    // Rich mellow analog wave: fundamental + soft 2nd + subtle 3rd harmonic (no harsh aliasing!)
     return sin(ph) * 0.72 + sin(2.0 * ph) * 0.20 + sin(3.0 * ph) * 0.08;
 }
 
 // ---------------------------------------------------------------------------
-// WAV Writer (Standard 48 kHz, 16-bit PCM Stereo)
+// WAV Writer (48 kHz 16-bit Stereo PCM)
 // ---------------------------------------------------------------------------
 static void write_u16_le(FILE *f, uint16_t v) {
     uint8_t b[2] = { (uint8_t)(v & 0xFF), (uint8_t)((v >> 8) & 0xFF) };
     fwrite(b, 1, 2, f);
 }
-
 static void write_u32_le(FILE *f, uint32_t v) {
     uint8_t b[4] = { (uint8_t)(v & 0xFF), (uint8_t)((v >> 8) & 0xFF), (uint8_t)((v >> 16) & 0xFF), (uint8_t)((v >> 24) & 0xFF) };
     fwrite(b, 1, 4, f);
 }
-
 static int write_wav_stereo16(const char *path, const float *bufL, const float *bufR, size_t nframes) {
     FILE *f = fopen(path, "wb");
     if (!f) { perror("fopen wav"); return -1; }
-
     uint32_t data_bytes = (uint32_t)(nframes * 4);
-    fwrite("RIFF", 1, 4, f);
-    write_u32_le(f, 36 + data_bytes);
-    fwrite("WAVE", 1, 4, f);
-
-    fwrite("fmt ", 1, 4, f);
-    write_u32_le(f, 16);
-    write_u16_le(f, 1);           // PCM
-    write_u16_le(f, 2);           // Stereo
-    write_u32_le(f, SAMPLE_RATE); // 48000 Hz
-    write_u32_le(f, SAMPLE_RATE * 4);
-    write_u16_le(f, 4);           // Block align
-    write_u16_le(f, 16);          // 16-bit
-
-    fwrite("data", 1, 4, f);
-    write_u32_le(f, data_bytes);
+    fwrite("RIFF", 1, 4, f); write_u32_le(f, 36 + data_bytes); fwrite("WAVE", 1, 4, f);
+    fwrite("fmt ", 1, 4, f); write_u32_le(f, 16); write_u16_le(f, 1); write_u16_le(f, 2);
+    write_u32_le(f, SAMPLE_RATE); write_u32_le(f, SAMPLE_RATE * 4);
+    write_u16_le(f, 4); write_u16_le(f, 16);
+    fwrite("data", 1, 4, f); write_u32_le(f, data_bytes);
 
     int16_t chunk[2048];
     size_t pos = 0;
     while (pos < nframes) {
         size_t batch = (nframes - pos > 1024) ? 1024 : (nframes - pos);
         for (size_t i = 0; i < batch; i++) {
-            double l = clampd((double)bufL[pos + i], -1.0, 1.0);
-            double r = clampd((double)bufR[pos + i], -1.0, 1.0);
-            chunk[i * 2 + 0] = (int16_t)llround(l * 32767.0);
-            chunk[i * 2 + 1] = (int16_t)llround(r * 32767.0);
+            chunk[i * 2 + 0] = (int16_t)llround(clampd(bufL[pos + i], -1.0, 1.0) * 32767.0);
+            chunk[i * 2 + 1] = (int16_t)llround(clampd(bufR[pos + i], -1.0, 1.0) * 32767.0);
         }
         fwrite(chunk, sizeof(int16_t), batch * 2, f);
         pos += batch;
     }
-
     fclose(f);
     return 0;
 }
 
 // ---------------------------------------------------------------------------
-// Main Composition & Render Engine
+// Main Upbeat Science Composition & Render Engine
 // ---------------------------------------------------------------------------
 int main(int argc, char **argv) {
-    const char *out_path = "/tmp/soundtrack.wav";
+    const char *out_path = "/tmp/electricity_upbeat.wav";
     double duration = 120.0;
 
     for (int i = 1; i < argc; i++) {
@@ -318,214 +384,251 @@ int main(int argc, char **argv) {
     float *outR = (float *)calloc(total_samples, sizeof(float));
     if (!outL || !outR) { fprintf(stderr, "OOM\n"); return 1; }
 
-    // Lush F Major / D Minor ambient chord progression (72 BPM -> 1 bar = 3.333s)
-    // 0: Fmaj9, 1: Dm9, 2: Bbmaj7, 3: C6/9
-    const double chords[4][PAD_NOTES] = {
-        { 41, 48, 52, 55, 57 }, // Fmaj9  (F2 C3 E3 G3 A3)
-        { 38, 45, 48, 52, 53 }, // Dm9    (D2 A2 C3 E3 F3)
-        { 34, 41, 45, 48, 50 }, // Bbmaj7 (Bb1 F2 A2 C3 D3)
-        { 36, 43, 45, 50, 52 }, // C6/9   (C2 G2 A2 D3 E3)
+    // 108 BPM in D Major — bright, curious, energetic Kurzgesagt-style science!
+    // Section A (0..3): Dmaj9 -> Bm7 -> Gmaj9 -> Aadd9
+    // Section B (4..7): Gmaj9 -> A6  -> Bm9   -> F#m7 (exciting lift in Ch 3 & Ch 5!)
+    const double chords[8][PAD_NOTES] = {
+        { 50, 57, 61, 64 }, // 0: Dmaj9  (D3 A3 C#4 E4)
+        { 47, 54, 57, 62 }, // 1: Bm7    (B2 F#3 A3 D4)
+        { 43, 50, 54, 57 }, // 2: Gmaj9  (G2 D3 F#3 A3)
+        { 45, 52, 57, 59 }, // 3: Aadd9  (A2 E3 A3 B3)
+        { 43, 50, 54, 59 }, // 4: Gmaj7  (G2 D3 F#3 B3)
+        { 45, 52, 57, 61 }, // 5: A6     (A2 E3 A3 C#4)
+        { 47, 54, 57, 61 }, // 6: Bm9    (B2 F#3 A3 C#4)
+        { 42, 49, 52, 57 }, // 7: F#m7   (F#2 C#3 E3 A3)
     };
-    const double bass_roots[4] = { 41, 38, 34, 36 }; // F2, D2, Bb1, C2
+    const double bass_roots[8] = { 38, 35, 43, 45, 43, 45, 35, 42 }; // D2 B1 G2 A2 | G2 A2 B1 F#2
 
-    // Gentle floating pentatonic/lydian-tinged arpeggio patterns per chord (MIDI notes)
-    const double arp_notes[4][8] = {
-        { 65, 69, 72, 76, 72, 69, 74, 72 }, // Fmaj9: F4 A4 C5 E5 C5 A4 D5 C5
-        { 62, 65, 69, 72, 76, 72, 69, 65 }, // Dm9:   D4 F4 A4 C5 E5 C5 A4 F4
-        { 62, 65, 69, 74, 72, 69, 65, 62 }, // Bbmaj7:D4 F4 A4 D5 C5 A4 F4 D4
-        { 64, 67, 72, 74, 76, 74, 72, 67 }, // C6/9:  E4 G4 C5 D5 E5 D5 C5 G4
+    // Sparkly Kurzgesagt-style marimba arpeggios (16th-note slots, -1 = rest!)
+    const int arp_pat[8][16] = {
+        { 62, -1, 66, 69, -1, 73, 69, -1, 74, -1, 73, 69, -1, 66, 69, -1 }, // Dmaj9
+        { 59, -1, 62, 66, -1, 69, 66, -1, 71, -1, 69, 66, -1, 62, 66, -1 }, // Bm7
+        { 55, -1, 59, 62, -1, 66, 62, -1, 67, -1, 66, 62, -1, 59, 62, -1 }, // Gmaj9
+        { 57, -1, 61, 64, -1, 69, 64, -1, 71, -1, 69, 64, -1, 61, 64, -1 }, // Aadd9
+        { 67, -1, 71, 74, -1, 78, 74, -1, 79, -1, 78, 74, -1, 71, 74, -1 }, // Gmaj7 (lift!)
+        { 69, -1, 73, 76, -1, 81, 76, -1, 78, -1, 76, 73, -1, 69, 73, -1 }, // A6
+        { 71, -1, 74, 78, -1, 81, 78, -1, 83, -1, 81, 78, -1, 74, 78, -1 }, // Bm9
+        { 66, -1, 69, 73, -1, 76, 73, -1, 78, -1, 76, 73, -1, 69, 73, -1 }, // F#m7
     };
 
-    const double bpm = 72.0;
-    const double sec_per_beat = 60.0 / bpm;       // 0.83333s
-    const double sec_per_step = sec_per_beat / 2.0; // 8th note = 0.41667s
-    const double sec_per_bar  = sec_per_beat * 4.0; // 3.33333s
+    // Catchy uplifting science lead melody (plays across 4 bars = 64 sixteenth slots!)
+    // Simple, joyful, curious motif in D Major pentatonic/major
+    const int lead_motif[4][16] = {
+        { 74, -1, -1, 76, -1, -1, 78, -1, 81, -1, -1, 78, -1, -1, 76, -1 }, // Bar 1: D5 E5 F#5 A5 F#5 E5
+        { 74, -1, -1, -1, 71, -1, 74, -1, 78, -1, -1, -1, 76, -1, -1, -1 }, // Bar 2: D5 B4 D5 F#5 E5
+        { 71, -1, -1, 74, -1, -1, 76, -1, 78, -1, 81, -1, 78, -1, 74, -1 }, // Bar 3: B4 D5 E5 F#5 A5 F#5 D5
+        { 76, -1, -1, -1, 78, -1, 76, -1, 73, -1, -1, -1, -1, -1, -1, -1 }, // Bar 4: E5 F#5 E5 C#5
+    };
+
+    const double bpm = 108.0;
+    const double sec_per_beat = 60.0 / bpm;        // 0.5556s
+    const double sec_per_16th = sec_per_beat / 4.0; // 0.1389s
+    const double sec_per_bar  = sec_per_beat * 4.0; // 2.2222s
 
     WarmPad pad;
     memset(&pad, 0, sizeof(pad));
     for (int v = 0; v < PAD_NOTES; v++) pad.cur_hz[v] = midi_to_hz(chords[0][v]);
 
-    SvfFilter pad_filt_l = {0}, pad_filt_r = {0};
-    SvfFilter bass_filt = {0};
-    PluckVoice voices[MAX_VOICES];
+    SvfFilter pad_fl = {0}, pad_fr = {0};
+    SynthBass bass;
+    memset(&bass, 0, sizeof(bass));
+    SoftDrums drums;
+    memset(&drums, 0, sizeof(drums));
+    drums.kick_age = drums.rim_age = drums.hat_age = 10.0;
+
+    SynthVoice voices[MAX_VOICES];
     memset(voices, 0, sizeof(voices));
 
     StereoReverb reverb;
     reverb_init(&reverb);
 
     PingPongDelay delay;
-    // Dotted 8th (0.625s) left, quarter note (0.833s) right -> spacious rhythmic float!
-    delay_init(&delay, (int)(SAMPLE_RATE * 0.625), (int)(SAMPLE_RATE * 0.833));
+    // Tempo-synced dotted-8th (3×16th) left & quarter (4×16th) right!
+    delay_init(&delay, (int)(SAMPLE_RATE * sec_per_16th * 3.0), (int)(SAMPLE_RATE * sec_per_beat));
 
-    double bass_phase = 0.0;
-    double bass_cur_hz = midi_to_hz(bass_roots[0]);
-    double pulse_env = 0.0;
-    double pulse_phase = 0.0;
-    double air_lp = 0.0;
-
-    // Abbey Road reverb high-pass state (~160 Hz) so reverb stays lush & airy, never muddy!
     double rev_hp_l = 0.0, rev_hp_r = 0.0;
-    // Master sub-sonic / DC blocker (~30 Hz)
     double dc_l = 0.0, dc_r = 0.0;
-
     int prev_step = -1;
-    int prev_chord_bar = -1;
 
-    // Synthesize sample-by-sample!
     for (size_t i = 0; i < total_samples; i++) {
         double t = (double)i / SAMPLE_RATE;
         double dt = 1.0 / SAMPLE_RATE;
 
-        // Musical timeline
-        double bar_f = t / sec_per_bar;
-        int bar_idx = (int)floor(bar_f);
-        // Resolve gently on Fmaj9 for the final 10 seconds!
-        int chord_idx = (t >= duration - 10.0) ? 0 : (bar_idx % 4);
+        int bar_idx = (int)floor(t / sec_per_bar);
+        int bar_in_phrase = bar_idx % 4;
+        // Switch smoothly between Section A (bright home) and Section B (exciting lift in Ch 3 & Ch 5!)
+        int use_section_b = ((t >= 37.5 && t < 60.0) || (t >= 82.5 && t < 110.0));
+        int chord_idx = (t >= duration - 7.5) ? 0 : (bar_in_phrase + (use_section_b ? 4 : 0));
 
-        // Chapter-aware energy & orchestration envelopes (matches our 5 video chapters!)
-        double intro_in   = smoothstepd(0.0, 3.2, t);
-        double outro_out  = 1.0 - smoothstepd(duration - 4.5, duration, t);
+        // Energetic, chapter-synced arrangement dynamics!
+        double intro_in   = smoothstepd(0.0, 1.4, t);
+        double outro_out  = 1.0 - smoothstepd(duration - 3.8, duration, t);
         double master_env = intro_in * outro_out;
 
-        double bass_lvl   = smoothstepd(13.0, 18.0, t) * (1.0 - smoothstepd(duration - 11.0, duration - 6.5, t));
-        double rhodes_lvl = smoothstepd(30.0, 38.0, t) * (1.0 - smoothstepd(duration - 9.0, duration - 5.0, t));
-        double pulse_lvl  = smoothstepd(56.0, 64.0, t) * (1.0 - smoothstepd(duration - 14.0, duration - 9.0, t));
-        double arp_lvl    = smoothstepd(3.5, 9.0, t) * (1.0 - smoothstepd(duration - 7.5, duration - 3.0, t));
+        // Soft drums enter quickly right at 4.5s (intro hook!) and drop out for Beat 16 recap (112.5s)
+        double drum_lvl  = smoothstepd(4.2, 5.5, t) * (1.0 - smoothstepd(111.5, 112.6, t));
+        double bass_lvl  = smoothstepd(2.0, 4.5, t) * (1.0 - smoothstepd(112.0, 114.5, t));
+        double arp_lvl   = smoothstepd(0.4, 2.0, t) * (1.0 - smoothstepd(115.0, 118.0, t));
+        // Catchy science melody appears in Ch 2 (15–36s), Ch 4 (60–82s), and Ch 5 (88–111s)!
+        double lead_lvl  = smoothstepd(15.0, 17.0, t) * (1.0 - smoothstepd(35.5, 37.5, t))
+                         + smoothstepd(60.0, 62.0, t) * (1.0 - smoothstepd(80.5, 82.5, t))
+                         + smoothstepd(88.0, 90.0, t) * (1.0 - smoothstepd(110.5, 112.5, t));
+        lead_lvl = clampd(lead_lvl, 0.0, 1.0);
 
-        // Trigger chords & crystalline arpeggio notes on 8th-note grid
-        int step = (int)floor(t / sec_per_step);
+        int step = (int)floor(t / sec_per_16th);
         if (step != prev_step) {
             prev_step = step;
-            int step_in_bar = step % 8;
+            int s16 = step % 16;
 
-            // Gentle crystalline arpeggio (sparse & breathable — skips occasional beats for space!)
-            if (arp_lvl > 0.05 && t < duration - 4.0) {
-                int play = (step_in_bar == 0 || step_in_bar == 2 || step_in_bar == 3 ||
-                            step_in_bar == 5 || step_in_bar == 6);
-                if (play) {
-                    double note = arp_notes[chord_idx][step_in_bar];
-                    // Occasional gentle upper octave sparkle during Ch 5 (Power Grid & Generators)
-                    if (t > 82.0 && t < 112.0 && step_in_bar == 3) note += 12.0;
-                    double vel = (step_in_bar == 0 ? 0.25 : 0.17) * arp_lvl;
-                    double pan = sin((double)step * 0.9) * 0.55;
-                    trigger_pluck(voices, note, vel, 1.45, pan, 0.55);
+            // --- 1. SOFT UPBEAT DRUMS ---
+            if (drum_lvl > 0.02) {
+                // Warm punchy kick: beats 1 (0), 3 (8), plus bouncy syncopation on 10 (& of 3)!
+                if (s16 == 0 || s16 == 8) {
+                    drums_trigger_kick(&drums, 0.44 * drum_lvl);
+                } else if (s16 == 10 && (bar_idx % 2 == 1)) {
+                    drums_trigger_kick(&drums, 0.30 * drum_lvl);
+                }
+                // Crisp soft rim-clap on beats 2 (4) and 4 (12)
+                if (s16 == 4 || s16 == 12) {
+                    drums_trigger_rim(&drums, 0.28 * drum_lvl);
+                }
+                // Bouncy soft hi-hat groove on 8ths + light 16th ghost ticks!
+                if (s16 % 2 == 0) {
+                    double hvel = (s16 % 4 == 2) ? 0.14 : 0.085; // Offbeat accent for bounce!
+                    drums_trigger_hat(&drums, hvel * drum_lvl, (s16 == 14) ? 0.055 : 0.024);
+                } else if (t > 30.0 && (s16 == 7 || s16 == 15)) {
+                    drums_trigger_hat(&drums, 0.055 * drum_lvl, 0.018);
                 }
             }
 
-            // Warm felt Rhodes electric-piano chord swells on beat 1 (step 0) of each bar!
-            if (step_in_bar == 0 && bar_idx != prev_chord_bar && t < duration - 5.5) {
-                prev_chord_bar = bar_idx;
-                if (rhodes_lvl > 0.05 || t < 15.0) {
-                    double rvel = (t < 15.0 ? 0.11 : 0.17 * rhodes_lvl);
-                    for (int n = 1; n < 4; n++) {
-                        double pan = ((double)n - 2.0) * 0.35;
-                        trigger_pluck(voices, chords[chord_idx][n] + 12.0, rvel, 2.8, pan, 0.22);
-                    }
+            // --- 2. BOUNCY SYNCOPATED SYNTH BASS ---
+            if (bass_lvl > 0.02) {
+                double root = bass_roots[chord_idx];
+                if (s16 == 0 || s16 == 3 || s16 == 8 || s16 == 11) {
+                    double note = (s16 == 3 || s16 == 11) ? root + 12.0 : root; // Playful octave bounce!
+                    double vel = (s16 == 0 || s16 == 8) ? 0.34 : 0.24;
+                    trigger_bass(&bass, note, vel * bass_lvl);
+                } else if (s16 == 14) {
+                    trigger_bass(&bass, root + 7.0, 0.22 * bass_lvl); // Fifth turnaround!
                 }
             }
 
-            // Final resolving bell chord right at Beat 16 recap entrance (112.5s)!
-            if (fabs(t - (duration - 7.5)) < sec_per_step * 0.6 && step_in_bar == 0) {
-                trigger_pluck(voices, 65.0, 0.22, 4.5, -0.25, 0.45);
-                trigger_pluck(voices, 69.0, 0.20, 4.8,  0.00, 0.45);
-                trigger_pluck(voices, 72.0, 0.20, 5.0,  0.25, 0.45);
-                trigger_pluck(voices, 76.0, 0.16, 5.2,  0.40, 0.50);
+            // --- 3. BRIGHT SCIENCE MARIMBA / KALIMBA ARPEGGIO ---
+            if (arp_lvl > 0.02) {
+                int anote = arp_pat[chord_idx][s16];
+                if (anote > 0) {
+                    double vel = (s16 % 4 == 0 ? 0.22 : 0.15) * arp_lvl;
+                    double pan = sin((double)step * 0.85) * 0.52;
+                    trigger_voice(voices, 0, (double)anote, vel, 0.42, pan);
+                }
             }
 
-            // Soft muted heartbeat/kick pulse on beat 1 and beat 3 (Ch 4 & 5 only — ultra gentle!)
-            if (pulse_lvl > 0.02 && (step_in_bar == 0 || step_in_bar == 4)) {
-                pulse_env = (step_in_bar == 0) ? 1.0 : 0.62;
-                pulse_phase = 0.0;
+            // --- 4. WARM ELECTRIC-PIANO CHORD STABS ON BEAT 1 ---
+            if (s16 == 0 && t < duration - 4.0) {
+                for (int n = 0; n < PAD_NOTES; n++) {
+                    double pan = ((double)n - 1.5) * 0.26;
+                    trigger_voice(voices, 2, chords[chord_idx][n] + 12.0, 0.11, 1.65, pan);
+                }
+            }
+
+            // --- 5. CATCHY UPLIFTING SCIENCE LEAD MOTIF ---
+            if (lead_lvl > 0.05) {
+                int lnote = lead_motif[bar_in_phrase][s16];
+                if (lnote > 0) {
+                    trigger_voice(voices, 1, (double)lnote, 0.20 * lead_lvl, 0.68, 0.12 * sin(t));
+                }
+            }
+
+            // Final resolving sparkling Dmaj9 chord at Beat 16 recap (112.5s)!
+            if (fabs(t - 112.5) < sec_per_16th * 0.6) {
+                trigger_voice(voices, 2, 62.0, 0.18, 4.2, -0.35);
+                trigger_voice(voices, 2, 66.0, 0.17, 4.5, -0.10);
+                trigger_voice(voices, 2, 69.0, 0.17, 4.8,  0.15);
+                trigger_voice(voices, 0, 74.0, 0.18, 5.0,  0.35);
             }
         }
 
-        // 1. Warm Detuned Analog Pad (smooth portamento glide between chords!)
-        double padL = 0.0, padR = 0.0;
-        const double detune[3] = { 0.9970, 1.0000, 1.0030 };
-        const double pan_pos[PAD_NOTES] = { 0.0, -0.45, 0.45, -0.25, 0.25 };
+        // Process Soft Drums & compute gentle sidechain ducking factor
+        double drL = 0.0, drR = 0.0, kick_duck = 0.0;
+        drums_process(&drums, dt, &drL, &drR, &kick_duck);
+        double sidechain = 1.0 - 0.26 * clampd(kick_duck, 0.0, 1.0);
 
+        // Process Bouncy Synth Bass
+        double bass_sig = bass_process(&bass, dt) * (1.0 - 0.18 * clampd(kick_duck, 0.0, 1.0));
+
+        // Process Warm Detuned Pad (gentle sidechain bounce!)
+        double padL = 0.0, padR = 0.0;
+        const double detune[3] = { 0.9975, 1.0000, 1.0025 };
+        const double pan_pos[PAD_NOTES] = { -0.45, 0.45, -0.22, 0.22 };
         for (int v = 0; v < PAD_NOTES; v++) {
             double target_hz = midi_to_hz(chords[chord_idx][v]);
-            pad.cur_hz[v] += (target_hz - pad.cur_hz[v]) * 0.00018;
-            double voice_sum = 0.0;
+            pad.cur_hz[v] += (target_hz - pad.cur_hz[v]) * 0.00035;
+            double vs = 0.0;
             for (int d = 0; d < 3; d++) {
                 pad.phase[v][d] += TWO_PI * pad.cur_hz[v] * detune[d] * dt;
                 if (pad.phase[v][d] > TWO_PI) pad.phase[v][d] -= TWO_PI;
-                voice_sum += warm_osc(pad.phase[v][d]);
+                vs += warm_osc(pad.phase[v][d]);
             }
-            voice_sum *= (v == 0 ? 0.08 : 0.10); // Lighter pad root so sub-bass breathes cleanly!
-            double gL = 0.5 * (1.0 - pan_pos[v]);
-            double gR = 0.5 * (1.0 + pan_pos[v]);
-            padL += voice_sum * gL;
-            padR += voice_sum * gR;
+            vs *= 0.085;
+            padL += vs * 0.5 * (1.0 - pan_pos[v]);
+            padR += vs * 0.5 * (1.0 + pan_pos[v]);
         }
+        double pad_cut = 720.0 + 380.0 * sin(TWO_PI * t * 0.08) + (use_section_b ? 260.0 : 0.0);
+        padL = svf_step(&pad_fl, padL, pad_cut, 0.78, 0) * sidechain;
+        padR = svf_step(&pad_fr, padR, pad_cut * 1.03, 0.78, 0) * sidechain;
 
-        // Slowly breathing SVF low-pass filter on the pad
-        double chapter_bright = 1.0 + 0.48 * smoothstepd(25.0, 85.0, t) * (1.0 - smoothstepd(110.0, 118.0, t));
-        double cutoff = (520.0 + 300.0 * sin(TWO_PI * t * 0.055)) * chapter_bright;
-        padL = svf_lowpass(&pad_filt_l, padL, cutoff, 0.80);
-        padR = svf_lowpass(&pad_filt_r, padR, cutoff * 1.03, 0.80);
-
-        // 2. Deep Round Sub-Bass (gliding smoothly on chord roots)
-        double target_bass = midi_to_hz(bass_roots[chord_idx]);
-        bass_cur_hz += (target_bass - bass_cur_hz) * 0.0005;
-        bass_phase += TWO_PI * bass_cur_hz * dt;
-        if (bass_phase > TWO_PI) bass_phase -= TWO_PI;
-        double bass_sig = (sin(bass_phase) * 0.85 + sin(2.0 * bass_phase) * 0.15) * 0.15 * bass_lvl;
-        bass_sig = svf_lowpass(&bass_filt, bass_sig, 200.0, 0.72);
-
-        // 3. Soft Muted Rhythmic Heartbeat Pulse
-        double pulse_sig = 0.0;
-        if (pulse_env > 0.0005) {
-            double p_hz = 48.0 + 48.0 * pulse_env * pulse_env;
-            pulse_phase += TWO_PI * p_hz * dt;
-            pulse_sig = sin(pulse_phase) * pulse_env * 0.11 * pulse_lvl;
-            pulse_env *= 0.99945;
-        }
-
-        // 4. Polyphonic Soft FM-Rhodes & Crystalline Plucks
-        double dryPluckL = 0.0, dryPluckR = 0.0;
+        // Process Polyphonic Marimba Arps, Soft Flute-Synth Lead, & Warm EP Chords
+        double synL = 0.0, synR = 0.0;
         for (int v = 0; v < MAX_VOICES; v++) {
             if (!voices[v].active) continue;
-            PluckVoice *pv = &voices[v];
-            pv->age += dt;
-            if (pv->age > pv->decay * 5.0) { pv->active = 0; continue; }
+            SynthVoice *sv = &voices[v];
+            sv->age += dt;
+            if (sv->age > sv->decay * 5.0) { sv->active = 0; continue; }
 
-            double atk = clampd(pv->age / 0.012, 0.0, 1.0);
-            double env = atk * exp(-pv->age / pv->decay);
-            double bell_env = exp(-pv->age / 0.22) * pv->bell_amt;
+            double atk = (sv->type == 1) ? clampd(sv->age / 0.025, 0.0, 1.0) : clampd(sv->age / 0.005, 0.0, 1.0);
+            double env = atk * exp(-sv->age / sv->decay);
 
-            pv->phase += TWO_PI * pv->freq * dt;
-            pv->mod_phase += TWO_PI * (pv->freq * 2.0) * dt;
-            if (pv->phase > TWO_PI) pv->phase -= TWO_PI;
-            if (pv->mod_phase > TWO_PI) pv->mod_phase -= TWO_PI;
+            double vib = (sv->type == 1) ? (1.0 + 0.0035 * sin(TWO_PI * 5.2 * sv->age) * smoothstepd(0.08, 0.25, sv->age)) : 1.0;
+            sv->phase += TWO_PI * sv->freq * vib * dt;
+            double mod_ratio = (sv->type == 0) ? 3.0 : 2.0; // 3x ratio = woody marimba/bell sparkle!
+            sv->mod_phase += TWO_PI * (sv->freq * mod_ratio) * dt;
+            if (sv->phase > TWO_PI) sv->phase -= TWO_PI;
+            if (sv->mod_phase > TWO_PI) sv->mod_phase -= TWO_PI;
 
-            double sig = sin(pv->phase + sin(pv->mod_phase) * bell_env * 1.15) * env * pv->vel;
-            double gL = sqrt(0.5 * (1.0 - pv->pan));
-            double gR = sqrt(0.5 * (1.0 + pv->pan));
-            dryPluckL += sig * gL;
-            dryPluckR += sig * gR;
+            double sig = 0.0;
+            if (sv->type == 0) {
+                // Bright marimba/kalimba science pluck
+                double fm = exp(-sv->age / 0.075) * 0.85;
+                sig = sin(sv->phase + sin(sv->mod_phase) * fm) * env * sv->vel;
+            } else if (sv->type == 1) {
+                // Smooth uplifting flute-synth lead
+                sig = (sin(sv->phase) * 0.76 + sin(2.0 * sv->phase) * 0.18 + sin(3.0 * sv->phase) * 0.06) * env * sv->vel;
+            } else {
+                // Warm Rhodes EP chord
+                double fm = exp(-sv->age / 0.18) * 0.32;
+                sig = sin(sv->phase + sin(sv->mod_phase) * fm) * env * sv->vel;
+            }
+
+            double gL = sqrt(0.5 * (1.0 - sv->pan));
+            double gR = sqrt(0.5 * (1.0 + sv->pan));
+            synL += sig * gL;
+            synR += sig * gR;
         }
 
-        // 5. Subtle Analog Studio Air Shimmer
-        air_lp += 0.045 * (rand_bipolar() - air_lp);
-        double air_sig = air_lp * 0.0035 * (0.65 + 0.35 * sin(t * 0.25));
-
-        // 6. Stereo Ping-Pong Delay + High-Passed Airy Stereo Reverb (Abbey Road trick!)
+        // Tempo-synced Ping-Pong Delay on synths + Abbey Road High-Passed Stereo Reverb!
         float delL, delR;
-        delay_process(&delay, (float)dryPluckL, (float)dryPluckR, &delL, &delR);
+        delay_process(&delay, (float)synL, (float)synR, &delL, &delR);
 
-        double rawRevL = padL * 0.55 + dryPluckL * 0.90 + delL * 0.55;
-        double rawRevR = padR * 0.55 + dryPluckR * 0.90 + delR * 0.55;
-        // 1-pole high-pass @ ~160 Hz removes low-end buildup inside reverb tail
-        rev_hp_l += 0.021 * (rawRevL - rev_hp_l);
-        rev_hp_r += 0.021 * (rawRevR - rev_hp_r);
+        double rawRevL = padL * 0.45 + synL * 0.72 + delL * 0.48 + drL * 0.10;
+        double rawRevR = padR * 0.45 + synR * 0.72 + delR * 0.48 + drR * 0.10;
+        rev_hp_l += 0.024 * (rawRevL - rev_hp_l); // ~180 Hz HPF keeps reverb sparkling clean!
+        rev_hp_r += 0.024 * (rawRevR - rev_hp_r);
         float revL, revR;
         reverb_process(&reverb, (float)(rawRevL - rev_hp_l), (float)(rawRevR - rev_hp_r), &revL, &revR);
 
-        // Master Stereo Mix + 30 Hz sub-sonic DC blocker
-        double mixL = (padL * 0.65 + bass_sig + pulse_sig + dryPluckL * 0.85 + delL * 0.38 + revL * 0.55 + air_sig) * master_env;
-        double mixR = (padR * 0.65 + bass_sig + pulse_sig + dryPluckR * 0.85 + delR * 0.38 + revR * 0.55 - air_sig) * master_env;
+        // Master Stereo Mix + 30 Hz DC blocker
+        double mixL = (drL + bass_sig + padL * 0.62 + synL * 0.88 + delL * 0.34 + revL * 0.42) * master_env;
+        double mixR = (drR + bass_sig + padR * 0.62 + synR * 0.88 + delR * 0.34 + revR * 0.42) * master_env;
         dc_l += 0.004 * (mixL - dc_l);
         dc_r += 0.004 * (mixR - dc_r);
 
@@ -533,17 +636,17 @@ int main(int argc, char **argv) {
         outR[i] = (float)(mixR - dc_r);
     }
 
-    // Gentle analog warmth + cozy YouTube study-music loudness (~ -16 LUFS, -3.5 dBFS peak)
+    // Gentle analog soft-clipping + clean YouTube loudness headroom (-2.0 dBFS peak)
     double peak = 1e-6;
     for (size_t i = 0; i < total_samples; i++) {
-        outL[i] = (float)tanh((double)outL[i] * 0.95);
-        outR[i] = (float)tanh((double)outR[i] * 0.95);
+        outL[i] = (float)tanh((double)outL[i] * 1.15);
+        outR[i] = (float)tanh((double)outR[i] * 1.15);
         double al = fabs((double)outL[i]);
         double ar = fabs((double)outR[i]);
         if (al > peak) peak = al;
         if (ar > peak) peak = ar;
     }
-    double target_peak = 0.65; // ~ -3.7 dBFS peak -> clean, spacious ~ -15.5 LUFS background music!
+    double target_peak = 0.78; // ~ -2.1 dBFS peak -> crisp, punchy ~ -14.5 LUFS!
     double gain = target_peak / peak;
     for (size_t i = 0; i < total_samples; i++) {
         outL[i] = (float)(outL[i] * gain);
@@ -552,7 +655,7 @@ int main(int argc, char **argv) {
 
     int rc = write_wav_stereo16(out_path, outL, outR, total_samples);
     if (rc == 0) {
-        printf("Generated %.1fs stereo 48kHz atmospheric soundtrack -> %s (peak gain %.2fx)\n",
+        printf("Generated %.1fs upbeat 108 BPM science soundtrack -> %s (peak gain %.2fx)\n",
                duration, out_path, gain);
     }
 
