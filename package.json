@@ -1,0 +1,13 @@
+{
+  "name": "educational-videos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render:electricity": "node scripts/render.mjs --scene videos/how-electricity-works/index.html --out videos/how-electricity-works/output/how_electricity_works_part1.mp4 --duration 20 --fps 30 --width 1080 --height 1920"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.0.0",
+    "three": "^0.170.0"
+  }
+}
