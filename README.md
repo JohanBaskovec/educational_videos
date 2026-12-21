@@ -40,6 +40,36 @@ npm install
 # Quick keyframe previews (saved to preview/)
 node scripts/render.mjs --keyframes 4,11,19,27,34,41.5,49,56.5,65.2,72.5,79.5,86.5,94,101.5,109,117.5
 
-# Full 2-minute 1080x1920 30fps MP4 render
+# Full 2-minute 1080x1920 24fps MP4 render (Three.js + Chrome)
 npm run render:electricity
 ```
+
+---
+
+## Native C11 + Vulkan (Lavapipe) + Cairo/Pango Renderer (`c_vulkan/`)
+
+A pure headless C11 port of the first 20 seconds using **Vulkan 1.3 (Mesa Lavapipe CPU rasterizer)** for offscreen 4× MSAA PBR 3D rendering + **Cairo/Pango** for crisp 2D vector/text HUD overlays, piping raw RGBA8 frames directly into `ffmpeg` stdin (zero temp files).
+
+- **Rendered 20s MP4:** [`videos/how-electricity-works/output/how_electricity_works_vk_20s.mp4`](videos/how-electricity-works/output/how_electricity_works_vk_20s.mp4) (`1080×1920`, `30 fps`, `4× MSAA`, `8.25 MB`)
+- **Source:** [`c_vulkan/src/`](c_vulkan/src/) & [`c_vulkan/shaders/`](c_vulkan/shaders/)
+
+### Benchmark (Same 4-Core CPU VM · 20s · 1080×1920 · 30 fps · 600 frames)
+
+| Pipeline | 3D Resolution & AA | Avg Speed | Total Time | Temp Disk |
+|---|---|---|---|---|
+| Three.js + 4× Headless Chrome | `0.75×` WebGL + JPEG | `1.5 fps` | `403.5s` (~6.7 min) | 600 JPEGs |
+| **C11 + Vulkan (Lavapipe) + Cairo** | **`1.0×` native + `4× MSAA`** | **`4.74 fps`** | **`126.6s` (~2.1 min)** | **0 bytes (stdin pipe)** |
+
+### Build & Run (`c_vulkan/`)
+
+```bash
+cd c_vulkan
+make
+
+# Render 5 PNG keyframes in ~3s
+./electricity_vk --keyframes 2.8,7.5,12.5,16.8,19.2
+
+# Render full 20s 1080x1920 30fps MP4 directly to FFmpeg
+./electricity_vk --out ../videos/how-electricity-works/output/how_electricity_works_vk_20s.mp4 --duration 20 --fps 30 --msaa 4
+```
+
