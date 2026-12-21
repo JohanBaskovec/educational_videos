@@ -397,171 +397,299 @@ int scene_init(ElectricityScene *sc, VkEngine *vk) {
         sc->free_e[i].pz = lcg_next(&rng_w) * 2.0f * PI_F;
     }
 
-    return scenes_ch3_5_init(sc, vk);
+    if (scenes_ch3_5_init(sc, vk) != 0) return -1;
+    return scenes_extended_init(sc, vk);
 }
 
 // ---------------------------------------------------------------------------
-// 16-Beat Storyboard Copy (7.5s per beat = 120.0s, relaxed 1/3-slower pace!)
+// 28-Beat Deep-Dive Storyboard (Exact sum = 360.0s = 6:00 Vertical Reels/TikTok)
+// No chapter badges, no "thanks for watching" end screen!
 // ---------------------------------------------------------------------------
 typedef struct {
-    const char *chapter;
-    const char *kicker;
+    SceneId id;
+    float dur;
     const char *headline;
     const char *caption;
     const char *sub_pill;
     float sub_offset;
-} BeatCopy;
+} BeatSpec;
 
-static const BeatCopy BEATS[16] = {
-    // Ch 1: Atoms (0–15s)
-    { "CH 1 · ATOMS", "STEP 01 · THE BUILDING BLOCKS",
+static const BeatSpec BEATS[SC_COUNT] = {
+    // 0: 0:00–0:11 (11s)
+    { SC_ATOM, 11.0f,
       "WHAT IS <span foreground=\"#38bdf8\">ELECTRICITY</span>?",
       "Everything around you is made of tiny <b>atoms</b> — with lightweight <span foreground=\"#38bdf8\"><b>electrons (−)</b></span> orbiting their core.",
       NULL, 0.0f },
-    { "CH 1 · ATOMS", "STEP 02 · INSIDE A WIRE",
+    // 1: 0:11–0:23 (12s)
+    { SC_FREE_WIRE, 12.0f,
       "<span foreground=\"#38bdf8\">FREE</span> ELECTRONS",
-      "Inside metals like <b>copper</b>, outer electrons easily break loose and hop from atom to atom.",
-      "No battery yet → electrons drift randomly", 2.8f },
-
-    // Ch 2: Voltage & Current (15–37.5s)
-    { "CH 2 · VOLTAGE & CURRENT", "STEP 03 · VOLTAGE (THE PUSH)",
-      "ADD A <span foreground=\"#fbbf24\">BATTERY</span>",
-      "A battery creates an electrical push called <span foreground=\"#fbbf24\"><b>Voltage</b></span> — moving electrons in <b>one direction</b>.",
-      "− pushes electrons away · + pulls them in", 2.8f },
-    { "CH 2 · VOLTAGE & CURRENT", "STEP 04 · ELECTRIC CURRENT",
+      "Inside metals like <b>copper</b>, outer electrons easily break loose and hop randomly from atom to atom.",
+      "No push yet → electrons just drift randomly", 3.6f },
+    // 2: 0:23–0:36 (13s) — NEW 1
+    { SC_MARBLE_INSTANT, 13.0f,
+      "WHY LIGHTS TURN ON <span foreground=\"#fbbf24\">INSTANTLY</span>",
+      "A wire is packed full like a tube of marbles. Push one in on the left, and one pops out the right <b>almost at light speed</b>.",
+      "Each electron creeps ~0.1 mm/s — the PUSH is instant!", 4.2f },
+    // 3: 0:36–0:50 (14s) — NEW 2
+    { SC_INSIDE_BATTERY, 14.0f,
+      "INSIDE A <span foreground=\"#fbbf24\">BATTERY</span>",
+      "A chemical reaction pumps electrons to the <b>− end</b>. When chemicals run out it dies — a <b>charger</b> reverses the flow!",
+      "Batteries don't create electrons — they pump them", 4.5f },
+    // 4: 0:50–1:01 (11s)
+    { SC_HERO_VOLTAGE, 11.0f,
+      "<span foreground=\"#fbbf24\">VOLTAGE</span> PUSHES THE FLOW",
+      "A battery creates an electrical push called <span foreground=\"#fbbf24\"><b>Voltage</b></span> — driving free electrons around the loop.",
+      "− pushes electrons away · + pulls them back in", 3.5f },
+    // 5: 1:01–1:13 (12s)
+    { SC_HERO_BULB, 12.0f,
       "POWERING A <span foreground=\"#fbbf24\">LIGHT BULB</span>",
-      "As electrons squeeze through the thin <b>bulb filament</b>, friction heats it until it glows bright.",
-      "⚡ Electricity is simply the flow of electrons", 3.0f },
-    { "CH 2 · VOLTAGE & CURRENT", "STEP 05 · PUSH VS. FLOW",
-      "<span foreground=\"#fbbf24\">VOLTAGE</span> VS. <span foreground=\"#38bdf8\">CURRENT</span>",
-      "Higher <span foreground=\"#fbbf24\"><b>Voltage</b></span> pushes harder — creating more <span foreground=\"#38bdf8\"><b>Current</b></span> (faster flow) and brighter light.",
-      "Voltage (V) = Push  ·  Current (A) = Flow Rate", 2.8f },
-
-    // Ch 3: Resistance (37.5–60s)
-    { "CH 3 · RESISTANCE", "STEP 06 · SLOWING THE FLOW",
+      "As electrons squeeze through the thin <b>tungsten filament</b>, friction heats it white-hot until it glows bright.",
+      "⚡ Electricity is simply electrons doing work in a loop", 3.8f },
+    // 6: 1:13–1:25 (12s) — NEW 3
+    { SC_CONV_VS_ELECTRON, 12.0f,
+      "WAIT: WHICH WAY DOES IT <span foreground=\"#fbbf24\">FLOW</span>?",
+      "Real electrons flow <span foreground=\"#38bdf8\"><b>− to +</b></span>, yet diagrams draw <span foreground=\"#fbbf24\"><b>+ to −</b></span> because Ben Franklin guessed before electrons were found!",
+      "Don't panic — the circuit math works either way!", 4.0f },
+    // 7: 1:25–1:37 (12s)
+    { SC_VOLTAGE_COMPARE, 12.0f,
+      "MORE <span foreground=\"#fbbf24\">VOLTAGE</span> = FASTER <span foreground=\"#38bdf8\">FLOW</span>",
+      "Higher <span foreground=\"#fbbf24\"><b>Voltage (V)</b></span> pushes harder — creating more <span foreground=\"#38bdf8\"><b>Current (A)</b></span> and a much brighter bulb.",
+      "Voltage (V) = Push  ·  Current (A) = Flow Rate", 3.6f },
+    // 8: 1:37–1:49 (12s)
+    { SC_RESISTOR, 12.0f,
       "WHAT IS <span foreground=\"#fb7185\">RESISTANCE</span>?",
-      "<span foreground=\"#fb7185\"><b>Resistance</b></span> is anything that slows electrons down — like squeezing water through a narrow pipe.",
-      "Measured in Ohms (Ω) · Turns extra energy into heat", 2.8f },
-    { "CH 3 · RESISTANCE", "STEP 07 · MATERIALS MATTER",
+      "<span foreground=\"#fb7185\"><b>Resistance (Ω)</b></span> squeezes electron flow like a narrow pipe — slowing current and turning extra energy into heat.",
+      "Measured in Ohms (Ω) · Controls how much current flows", 3.6f },
+    // 9: 1:49–2:04 (15s) — NEW 4
+    { SC_OHMS_LAW, 15.0f,
+      "OHM'S LAW: <span foreground=\"#38bdf8\">I = V / R</span>",
+      "Double the <span foreground=\"#fbbf24\"><b>Volts</b></span> and current doubles. Double the <span foreground=\"#fb7185\"><b>Ohms</b></span> and current cuts in half.",
+      "The #1 rule that links Push, Flow & Resistance", 4.2f },
+    // 10: 2:04–2:18 (14s) — NEW 5
+    { SC_WATTS_POWER, 14.0f,
+      "WHAT ARE <span foreground=\"#4ade80\">WATTS</span> (POWER)?",
+      "<span foreground=\"#4ade80\"><b>Watts = Volts × Amps</b></span> measures total energy per second. Same 120V wall outlet — wildly different current!",
+      "8W LED sips 0.07A · 1,500W Heater guzzles 12.5A!", 4.2f },
+    // 11: 2:18–2:30 (12s)
+    { SC_COND_INSUL, 12.0f,
       "<span foreground=\"#38bdf8\">CONDUCTORS</span> VS. <span foreground=\"#fb7185\">INSULATORS</span>",
       "<b>Conductors</b> like copper let electrons roam free. <b>Insulators</b> like rubber lock them tightly in place.",
-      "That is why metal wires are wrapped in plastic!", 2.8f },
-    { "CH 3 · RESISTANCE", "STEP 08 · COMPLETE LOOPS",
+      "That's why metal power cords are wrapped in plastic!", 3.6f },
+    // 12: 2:30–2:42 (12s)
+    { SC_SWITCH, 12.0f,
       "HOW A <span foreground=\"#4ade80\">SWITCH</span> WORKS",
-      "Electrons need an unbroken loop. Flip a switch open, and the <b>air gap</b> stops the entire flow instantly.",
-      "Air is an insulator — electrons cannot jump the gap", 2.8f },
-
-    // Ch 4: Circuits (60–82.5s)
-    { "CH 4 · CIRCUITS", "STEP 09 · ONE SHARED PATH",
+      "Electrons need an unbroken loop. Flip a switch open, and the <b>air gap</b> halts the entire flow instantaneously.",
+      "Air is an insulator — electrons can't jump the gap", 3.8f },
+    // 13: 2:42–2:56 (14s) — UPGRADED QUIZ
+    { SC_SERIES_QUIZ, 14.0f,
       "<span foreground=\"#fb7185\">SERIES</span> CIRCUITS",
-      "In a <b>Series</b> circuit, devices share one single loop — if one bulb breaks, the whole circuit shuts off.",
-      "One break stops every device on the loop", 3.6f },
-    { "CH 4 · CIRCUITS", "STEP 10 · SEPARATE LANES",
+      "In a <b>Series</b> circuit, devices share one single loop — if one bulb breaks, the open gap shuts off every bulb.",
+      "One single break stops the entire loop", 6.4f },
+    // 14: 2:56–3:10 (14s) — UPGRADED QUIZ
+    { SC_PARALLEL_QUIZ, 14.0f,
       "<span foreground=\"#4ade80\">PARALLEL</span> CIRCUITS",
-      "In a <b>Parallel</b> circuit, each device gets its own lane — if one breaks, the rest keep shining bright.",
-      "Homes are wired in parallel so outlets work independently", 3.4f },
-    { "CH 4 · CIRCUITS", "STEP 11 · ELECTRICAL SAFETY",
-      "<span foreground=\"#fb7185\">SHORT CIRCUITS</span> EXPLAINED",
-      "If wires bypass the bulb with zero resistance, electrons rush too fast — heating the wire dangerously hot.",
-      "Circuit breakers trip automatically to prevent fires", 3.0f },
-
-    // Ch 5: DC, AC & Grid (82.5–120s)
-    { "CH 5 · DC, AC & GRID", "STEP 12 · BATTERY POWER",
+      "In a <b>Parallel</b> circuit, each bulb gets its own independent lane — if one fails, the rest stay bright!",
+      "Your home is wired in parallel so outlets work solo", 6.4f },
+    // 15: 3:10–3:22 (12s)
+    { SC_SHORT_CIRCUIT, 12.0f,
+      "DANGER: <span foreground=\"#fb7185\">SHORT CIRCUITS</span>",
+      "If bare wires bypass the bulb with almost zero resistance, current spikes massively — heating the wire red-hot!",
+      "Uncontrolled short circuits can start electrical fires", 4.2f },
+    // 16: 3:22–3:36 (14s) — NEW 6
+    { SC_FUSE, 14.0f,
+      "HOW A <span foreground=\"#4ade80\">FUSE</span> SAVES YOUR HOME",
+      "A <b>fuse</b> puts a super-thin weak link in the loop. During a surge, it melts and snaps first — cutting power instantly!",
+      "Circuit breakers do the same thing, just resettable", 7.4f },
+    // 17: 3:36–3:50 (14s) — NEW 7
+    { SC_CAPACITOR, 14.0f,
+      "<span foreground=\"#38bdf8\">CAPACITORS</span>: MINI ENERGY TANKS",
+      "Two metal plates separated by an insulator store charge fast — then dump it in a bright burst even after power disconnects!",
+      "Used in camera flashes, defibrillators & power filters", 5.0f },
+    // 18: 3:50–4:03 (13s) — NEW 8
+    { SC_DIODE, 13.0f,
+      "<span foreground=\"#4ade80\">DIODES</span>: ONE-WAY VALVES",
+      "A <b>diode</b> lets electrons flow freely in one direction, then slams shut like a check valve if voltage pushes backward.",
+      "LEDs are simply Light-Emitting Diodes (cool & efficient!)", 4.2f },
+    // 19: 4:03–4:15 (12s)
+    { SC_DC, 12.0f,
       "<span foreground=\"#fbbf24\">DIRECT</span> CURRENT (DC)",
-      "Batteries produce <span foreground=\"#fbbf24\"><b>Direct Current (DC)</b></span> — electrons march steadily in one single direction.",
-      "Powers phones, laptops, EVs, and solar panels", 2.8f },
-    { "CH 5 · DC, AC & GRID", "STEP 13 · WALL OUTLET POWER",
+      "Batteries produce <span foreground=\"#fbbf24\"><b>Direct Current (DC)</b></span> — electrons march steadily in one constant direction.",
+      "Powers phones, laptops, LEDs, EVs & solar panels", 3.6f },
+    // 20: 4:15–4:27 (12s)
+    { SC_AC, 12.0f,
       "<span foreground=\"#38bdf8\">ALTERNATING</span> CURRENT (AC)",
-      "Wall outlets use <span foreground=\"#38bdf8\"><b>Alternating Current (AC)</b></span> — electrons wiggle back and forth 50–60 times a second.",
-      "Back-and-forth motion still heats bulbs & runs motors!", 2.8f },
-    { "CH 5 · DC, AC & GRID", "STEP 14 · GENERATING POWER",
+      "Wall outlets deliver <span foreground=\"#38bdf8\"><b>Alternating Current (AC)</b></span> — electrons wiggle back and forth 50 to 60 times every second.",
+      "Back-and-forth energy still heats filaments & runs motors!", 3.6f },
+    // 21: 4:27–4:41 (14s) — NEW 9
+    { SC_PHONE_CHARGER, 14.0f,
+      "HOW YOUR <span foreground=\"#4ade80\">PHONE CHARGER</span> WORKS",
+      "Your wall gives wavy <b>AC</b>, but phones need flat <b>DC</b>. Inside the brick: 4 diodes flip the wave, and a capacitor smooths it!",
+      "Wavy AC → Rectifier Diodes → Smoothing Cap → 5V DC", 4.5f },
+    // 22: 4:41–4:53 (12s)
+    { SC_GENERATOR, 12.0f,
       "HOW <span foreground=\"#fbbf24\">GENERATORS</span> WORK",
-      "Spinning a <b>magnet</b> inside a coil of copper wire pushes electrons into motion — creating electricity.",
-      "Wind turbines, hydro dams & steam plants all spin magnets", 2.8f },
-    { "CH 5 · DC, AC & GRID", "STEP 15 · THE POWER GRID",
+      "Spinning a <b>magnet</b> inside a copper coil pushes electrons back and forth — turning motion into electricity.",
+      "Wind, hydro, nuclear & steam plants all spin magnets", 3.8f },
+    // 23: 4:53–5:07 (14s) — NEW 10
+    { SC_MOTOR, 14.0f,
+      "<span foreground=\"#38bdf8\">ELECTRIC MOTORS</span>: THE REVERSE!",
+      "Run a generator backward: send current into a coil between magnets, and magnetic force <b>spins the shaft</b>!",
+      "Powers fans, blenders, drones & electric car wheels", 4.2f },
+    // 24: 5:07–5:22 (15s) — NEW 11
+    { SC_TRANSFORMER, 15.0f,
+      "INSIDE A <span foreground=\"#fbbf24\">TRANSFORMER</span>",
+      "AC in a 4-turn coil builds a changing magnetic field in an iron ring — inducing <b>3× higher voltage</b> in a 12-turn coil!",
+      "Higher volts = lower current = far less heat lost in lines", 4.5f },
+    // 25: 5:22–5:35 (13s)
+    { SC_POWER_GRID, 13.0f,
       "FROM PLANT TO <span foreground=\"#fbbf24\">YOUR HOME</span>",
-      "<b>Transformers</b> boost voltage to cross cities with less loss, then step it safely down for your wall outlets.",
-      "High voltage for travel · Safe voltage for home", 2.8f },
-    { "RECAP", "YOU GOT THE BASICS!",
-      "THE <span foreground=\"#38bdf8\">3 KEYS</span> OF ELECTRICITY",
-      "From tiny atoms to spinning generators — electricity is simply <b>electrons pushed in a loop to do work</b>.",
+      "<b>Transformers</b> step voltage way up to cross miles of pylons efficiently, then step it safely down for your street.",
+      "High voltage for travel · Safe voltage for home", 3.8f },
+    // 26: 5:35–5:49 (14s) — NEW 12
+    { SC_BIRD_SAFETY, 14.0f,
+      "WHY <span foreground=\"#4ade80\">BIRDS</span> DON'T GET SHOCKED",
+      "Both feet touch the same 10,000V wire — <b>zero voltage difference</b>, so zero current flows through the bird! Touching ground creates the shock.",
+      "Your plug's 3rd prong gives stray current a safe path to Earth", 7.2f },
+    // 27: 5:49–6:00 (11s) — CLEAN RECAP (No "Thanks for watching"!)
+    { SC_RECAP_4, 11.0f,
+      "ELECTRICITY IN <span foreground=\"#38bdf8\">4 ESSENTIALS</span>",
+      "From tiny atoms to city power grids — electricity is simply <b>electrons pushed around a loop to do work</b>.",
       NULL, 0.0f },
 };
 
 // ---------------------------------------------------------------------------
-// Master 16-Beat Render Entry Point (120.0s, 7.5s per beat)
+// Master 28-Beat Render Entry Point (360.0s = 6:00 Vertical)
 // ---------------------------------------------------------------------------
 void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float t, float duration, uint8_t **out_rgba) {
-    float beat_dur = duration / 16.0f; // 7.5s when duration == 120.0s
-    int beat_idx = (int)floorf(t / beat_dur);
-    if (beat_idx < 0) beat_idx = 0;
-    if (beat_idx > 15) beat_idx = 15;
-    float lt = t - beat_idx * beat_dur; // Local time inside current beat [0, 7.5)
+    float scale_t = (duration > 1.0f) ? (duration / 360.0f) : 1.0f;
+    float accum = 0.0f;
+    int beat_idx = SC_COUNT - 1;
+    float beat_start = 0.0f;
+    float beat_dur = BEATS[SC_COUNT - 1].dur * scale_t;
+
+    for (int i = 0; i < SC_COUNT; i++) {
+        float d = BEATS[i].dur * scale_t;
+        if (t < accum + d || i == SC_COUNT - 1) {
+            beat_idx = i;
+            beat_start = accum;
+            beat_dur = d;
+            break;
+        }
+        accum += d;
+    }
+
+    SceneId sid = BEATS[beat_idx].id;
+    float lt = clampf(t - beat_start, 0.0f, beat_dur);
     float u = ease_in_out_cubic(clampf(lt / beat_dur, 0.0f, 1.0f));
 
-    // 1. Camera Choreography per beat
+    // 1. Camera Choreography per scene (smooth gentle fly-ins!)
     Vec3 cam_pos = v3(0, 0.9f, 14.2f);
     Vec3 cam_look = v3(0, 0.22f, 0);
 
-    switch (beat_idx) {
-        case 0: // Atom
+    switch (sid) {
+        case SC_ATOM:
             cam_pos = v3(lerpf(-0.35f, 0.30f, u), lerpf(0.55f, 0.38f, u), lerpf(11.4f, 9.8f, u));
             cam_look = v3(0.0f, 0.12f, 0.0f);
             break;
-        case 1: // Cutaway Copper Wire
+        case SC_FREE_WIRE:
             cam_pos = v3(lerpf(-0.45f, 0.45f, u), lerpf(0.55f, 0.42f, u), lerpf(11.2f, 10.0f, u));
             cam_look = v3(0.0f, 0.15f, 0.0f);
             break;
-        case 2: // Add a Battery
+        case SC_MARBLE_INSTANT:
+            cam_pos = v3(lerpf(-0.35f, 0.35f, u), 0.72f, lerpf(15.8f, 14.8f, u));
+            cam_look = v3(0.10f, 0.25f, 0.0f);
+            break;
+        case SC_INSIDE_BATTERY:
+            cam_pos = v3(lerpf(-0.45f, 0.45f, u), 0.75f, lerpf(13.8f, 12.6f, u));
+            cam_look = v3(0.10f, 0.22f, 0.0f);
+            break;
+        case SC_HERO_VOLTAGE:
             cam_pos = v3(lerpf(-0.20f, 0.15f, u), lerpf(1.15f, 0.95f, u), lerpf(14.8f, 13.8f, u));
             cam_look = v3(0.0f, 0.22f, 0.0f);
             break;
-        case 3: // Powering a Light Bulb
+        case SC_HERO_BULB:
             cam_pos = v3(lerpf(0.15f, 0.85f, u), lerpf(0.95f, 0.82f, u), lerpf(13.8f, 11.4f, u));
             cam_look = v3(lerpf(0.0f, 0.48f, u), lerpf(0.22f, 0.35f, u), 0.0f);
             break;
-        case 4: // Voltage vs Current (Stacked)
+        case SC_CONV_VS_ELECTRON:
+            cam_pos = v3(lerpf(-0.25f, 0.25f, u), 0.95f, lerpf(14.6f, 13.6f, u));
+            cam_look = v3(0.0f, 0.22f, 0.0f);
+            break;
+        case SC_VOLTAGE_COMPARE:
             cam_pos = v3(0.0f, 0.65f, 14.8f);
             cam_look = v3(0.0f, 0.18f, 0.0f);
             break;
-        case 5: // Resistance Bottleneck
+        case SC_RESISTOR:
             cam_pos = v3(lerpf(-0.4f, 0.4f, u), 0.75f, lerpf(11.8f, 10.6f, u));
             cam_look = v3(0.0f, 0.25f, 0.0f);
             break;
-        case 6: // Conductors vs Insulators
+        case SC_OHMS_LAW:
+            cam_pos = v3(0.0f, 0.75f, 15.2f);
+            cam_look = v3(-0.10f, 0.15f, 0.0f);
+            break;
+        case SC_WATTS_POWER:
+            cam_pos = v3(0.0f, 0.50f, 14.6f);
+            cam_look = v3(0.0f, 0.15f, 0.0f);
+            break;
+        case SC_COND_INSUL:
             cam_pos = v3(0.0f, 0.65f, 13.6f);
             cam_look = v3(0.0f, 0.20f, 0.0f);
             break;
-        case 7: // Switch
+        case SC_SWITCH:
+        case SC_FUSE:
             cam_pos = v3(0.0f, 1.05f, 14.2f);
             cam_look = v3(0.0f, 0.22f, 0.0f);
             break;
-        case 8: // Series
-            cam_pos = v3(0.0f, 1.0f, 14.6f);
-            cam_look = v3(0.05f, 0.25f, 0.0f);
+        case SC_SERIES_QUIZ:
+            cam_pos = v3(0.0f, 0.95f, 15.0f);
+            cam_look = v3(0.05f, 0.22f, 0.0f);
             break;
-        case 9: // Parallel
-            cam_pos = v3(0.0f, 1.0f, 14.8f);
-            cam_look = v3(0.05f, 0.25f, 0.0f);
+        case SC_PARALLEL_QUIZ:
+            cam_pos = v3(0.0f, 0.95f, 15.2f);
+            cam_look = v3(0.05f, 0.22f, 0.0f);
             break;
-        case 10: // Short Circuit
+        case SC_SHORT_CIRCUIT:
             cam_pos = v3(0.0f, 1.0f, 14.2f);
             cam_look = v3(0.0f, 0.22f, 0.0f);
             break;
-        case 11: // DC
-        case 12: // AC
+        case SC_CAPACITOR:
+            cam_pos = v3(lerpf(-0.35f, 0.35f, u), 0.85f, lerpf(14.8f, 13.8f, u));
+            cam_look = v3(0.0f, 0.22f, 0.0f);
+            break;
+        case SC_DIODE:
+            cam_pos = v3(lerpf(-0.35f, 0.35f, u), 0.82f, lerpf(15.2f, 14.2f, u));
+            cam_look = v3(0.05f, 0.22f, 0.0f);
+            break;
+        case SC_DC:
+        case SC_AC:
             cam_pos = v3(0.0f, 1.05f, 15.0f);
             cam_look = v3(0.05f, 0.35f, 0.0f);
             break;
-        case 13: // Generator
+        case SC_PHONE_CHARGER:
+            cam_pos = v3(lerpf(-0.25f, 0.25f, u), 0.55f, lerpf(14.6f, 13.8f, u));
+            cam_look = v3(0.0f, 0.12f, 0.0f);
+            break;
+        case SC_GENERATOR:
             cam_pos = v3(lerpf(-0.4f, 0.4f, u), 0.78f, lerpf(15.8f, 14.6f, u));
             cam_look = v3(0.0f, -0.15f, 0.0f);
             break;
-        case 14: // Power Grid
+        case SC_MOTOR:
+            cam_pos = v3(lerpf(-0.45f, 0.45f, u), 0.95f, lerpf(13.8f, 12.6f, u));
+            cam_look = v3(0.0f, 0.25f, 0.0f);
+            break;
+        case SC_TRANSFORMER:
+            cam_pos = v3(lerpf(-0.40f, 0.40f, u), 0.85f, lerpf(14.2f, 13.0f, u));
+            cam_look = v3(0.0f, 0.22f, 0.0f);
+            break;
+        case SC_POWER_GRID:
             cam_pos = v3(lerpf(-0.4f, 0.4f, u), 1.35f, lerpf(18.2f, 16.8f, u));
             cam_look = v3(0.0f, 0.05f, 0.0f);
             break;
-        case 15: // Recap Finale
+        case SC_BIRD_SAFETY:
+            cam_pos = v3(lerpf(-0.30f, 0.30f, u), 0.65f, lerpf(13.8f, 12.8f, u));
+            cam_look = v3(0.0f, 0.15f, 0.0f);
+            break;
+        case SC_RECAP_4:
         default:
             cam_pos = v3(0.0f, 0.4f, 10.5f);
             cam_look = v3(0.0f, 0.2f, 0.0f);
@@ -573,25 +701,33 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
     Mat4 proj = m4_perspective_vk(40.0f * (PI_F / 180.0f), (float)vk->width / (float)vk->height, 0.1f, 100.0f);
     Mat4 vp = m4_mul(proj, view);
 
-    // 2. Dynamic 3D PointLight prepass (glowing bulb / overheating wire)
+    // 2. Dynamic 3D PointLight prepass
     Vec3 light_pos = v3(1.1f, 1.2f, 0.25f);
     float light_int = 0.0f;
     Mat4 hero_circ_m = m4_identity();
     float hero_heat = 0.0f;
+    float hero_lc = 0.0f;
 
-    if (beat_idx == 2 || beat_idx == 3) {
-        float lc = t - 2.0f * beat_dur;
-        float cs = lerpf(0.76f, 0.96f, ease_out_cubic(clampf(lc / 0.85f, 0.0f, 1.0f)));
-        float yaw = lerpf(-0.18f, 0.14f, ease_in_out_cubic(clampf(lc / (2.0f * beat_dur), 0.0f, 1.0f)));
+    if (sid == SC_HERO_VOLTAGE || sid == SC_HERO_BULB) {
+        float d_v = BEATS[SC_HERO_VOLTAGE].dur * scale_t;
+        float d_b = BEATS[SC_HERO_BULB].dur * scale_t;
+        hero_lc = (sid == SC_HERO_VOLTAGE) ? lt : (d_v + lt);
+        float cs = lerpf(0.78f, 0.96f, ease_out_cubic(clampf(hero_lc / 0.95f, 0.0f, 1.0f)));
+        float yaw = lerpf(-0.18f, 0.14f, ease_in_out_cubic(clampf(hero_lc / (d_v + d_b), 0.0f, 1.0f)));
         hero_circ_m = m4_trs(v3(-0.34f, 0.72f, 0.0f), v3(0.11f, yaw, 0.0f), v3(cs, cs, cs));
-        hero_heat = ease_in_out_cubic(clampf((lc - 6.2f) / 3.4f, 0.0f, 1.0f));
+        hero_heat = ease_in_out_cubic(clampf((hero_lc - (d_v - 1.5f)) / 3.8f, 0.0f, 1.0f));
         light_pos = m4_mul_point(hero_circ_m, v3(1.48f, 0.55f, 0.25f));
         light_int = hero_heat * 20.0f * (1.0f + sinf(t * 9.5f) * 0.025f * hero_heat);
-    } else if (beat_idx == 4) {
+    } else if (sid == SC_VOLTAGE_COMPARE) {
         light_pos = v3(1.35f, -0.45f, 0.4f);
         light_int = 18.0f * smoothstepf(0.4f, 1.5f, lt);
-    } else if (beat_idx >= 5) {
-        scenes_ch3_5_prepass_light(sc, beat_idx, t, lt, &light_pos, &light_int);
+    } else if (sid == SC_MARBLE_INSTANT || sid == SC_INSIDE_BATTERY || sid == SC_CONV_VS_ELECTRON ||
+               sid == SC_OHMS_LAW || sid == SC_WATTS_POWER || sid == SC_FUSE ||
+               sid == SC_CAPACITOR || sid == SC_DIODE || sid == SC_PHONE_CHARGER ||
+               sid == SC_MOTOR || sid == SC_TRANSFORMER || sid == SC_BIRD_SAFETY) {
+        scenes_extended_prepass_light(sc, sid, t, lt, beat_dur, &light_pos, &light_int);
+    } else {
+        scenes_ch3_5_prepass_light(sc, sid, t, lt, beat_dur, &light_pos, &light_int);
     }
 
     FrameUBO ubo = {
@@ -603,19 +739,17 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
     };
     vk_engine_begin_frame(vk, &ubo);
 
-    // 3. Populate Common HUD Copy & Timing
+    // 3. Populate Clean Vertical HUD Copy & Timing (NO chapter badge, NO end footer!)
     HudState st;
     memset(&st, 0, sizeof(st));
     st.summary_local_t = -1.0f;
     st.progress = clampf(t / duration, 0.0f, 1.0f);
 
-    const BeatCopy *bc = &BEATS[beat_idx];
+    const BeatSpec *bc = &BEATS[beat_idx];
     float fade_in = smoothstepf(0.0f, 0.50f, lt);
-    float fade_out = (beat_idx < 15) ? (1.0f - smoothstepf(beat_dur - 0.42f, beat_dur, lt)) : 1.0f;
+    float fade_out = (sid != SC_RECAP_4) ? (1.0f - smoothstepf(beat_dur - 0.42f, beat_dur, lt)) : 1.0f;
     float cap_in = smoothstepf(0.30f, 0.85f, lt);
 
-    st.series_label = bc->chapter;
-    st.kicker = bc->kicker;
     st.headline_markup = bc->headline;
     st.caption_markup = bc->caption;
     st.head_opacity = fade_in * fade_out;
@@ -624,15 +758,15 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
     st.cap_slide_y = (1.0f - ease_out_cubic(cap_in)) * 20.0f;
 
     if (bc->sub_pill) {
-        float sp_in = smoothstepf(bc->sub_offset, bc->sub_offset + 0.50f, lt);
+        float sp_in = smoothstepf(bc->sub_offset, bc->sub_offset + 0.55f, lt);
         st.sub_pill_text = bc->sub_pill;
         st.sub_opacity = sp_in * fade_out;
         st.sub_slide_y = (1.0f - ease_out_cubic(sp_in)) * 12.0f;
     }
 
-    // 4. Render Active 3D Beat!
-    if (beat_idx == 0) {
-        // BEAT 1: 3D COPPER ATOM (1/3 slower rotation!)
+    // 4. Render Active 3D Scene!
+    if (sid == SC_ATOM) {
+        // 3D COPPER ATOM
         float scale = lerpf(0.86f, 1.0f, ease_out_cubic(clampf(lt / 1.2f, 0.0f, 1.0f))) *
                       lerpf(1.0f, 0.35f, smoothstepf(beat_dur - 0.7f, beat_dur, lt));
         Mat4 atom_m = m4_trs(v3(0.0f, 0.42f, 0.0f), v3(sinf(lt * 0.34f) * 0.08f, lt * 0.19f, 0.0f), v3(scale, scale, scale));
@@ -674,8 +808,8 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
         sc_add_callout(&st, vp, vk->width, vk->height, v3(0, 0.42f, 0.42f), -245.0f, -225.0f, "Nucleus (+)", THEME_CORAL, nop);
         sc_add_callout(&st, vp, vk->width, vk->height, tracked_e, 165.0f, 160.0f, "Electrons (−)", THEME_CYAN, eop);
     }
-    else if (beat_idx == 1) {
-        // BEAT 2: CUTAWAY COPPER WIRE
+    else if (sid == SC_FREE_WIRE) {
+        // CUTAWAY COPPER WIRE
         float s = lerpf(0.54f, 0.74f, ease_out_cubic(clampf(lt / 0.85f, 0.0f, 1.0f))) *
                   lerpf(1.0f, 0.48f, smoothstepf(beat_dur - 0.7f, beat_dur, lt));
         float yaw = lerpf(-0.24f, 0.18f, u);
@@ -720,14 +854,13 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
         sc_add_callout(&st, vp, vk->width, vk->height, sample_ion_w, -75.0f, -245.0f, "Copper Atoms", THEME_CORAL, lop);
         sc_add_callout(&st, vp, vk->width, vk->height, hero_fe_w, 60.0f, 245.0f, "Free Electrons (−)", THEME_CYAN, lop);
     }
-    else if (beat_idx == 2 || beat_idx == 3) {
-        // BEATS 3 & 4: BATTERY VOLTAGE + POWERING LIGHT BULB
-        float lc = t - 2.0f * beat_dur;
-        float power_on = smoothstepf(1.5f, 2.6f, lc);
+    else if (sid == SC_HERO_VOLTAGE || sid == SC_HERO_BULB) {
+        // BATTERY VOLTAGE + POWERING LIGHT BULB
+        float power_on = smoothstepf(1.5f, 2.8f, hero_lc);
 
         sc_draw_floor_grid(vk, sc, hero_circ_m, -2.25f);
         Mat4 batt_m = m4_mul(hero_circ_m, m4_translate(v3(-1.72f, -0.35f, 0.0f)));
-        Mat4 bulb_m = m4_mul(hero_circ_m, m4_translate(v3(1.48f, -0.55f, 0.0f)));
+        Mat4 bulb_m = m4_mul(hero_circ_m, m4_translate(v3( 1.48f, -0.55f, 0.0f)));
 
         sc_draw_battery(vk, sc, batt_m, power_on, t);
         sc_draw_bulb_opaque(vk, sc, bulb_m, hero_heat, t, 0);
@@ -739,7 +872,7 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
             vk_engine_draw_mesh(vk, sc->m_cyl_closed, &pcl, 0);
         }
 
-        float flow_t = lc > 1.6f ? (lc - 1.6f) : 0.0f;
+        float flow_t = hero_lc > 1.6f ? (hero_lc - 1.6f) : 0.0f;
         float speed = 0.098f, ramp = 1.4f;
         float dist = (flow_t < ramp) ? (0.5f * speed * flow_t * flow_t) / ramp : (0.5f * speed * ramp + speed * (flow_t - ramp));
         for (int i = 0; i < 34; i++) {
@@ -759,7 +892,7 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
         vk_engine_draw_mesh(vk, sc->m_circuit_wire_low, &pwire, 1);
         vk_engine_draw_mesh(vk, sc->m_circuit_wire_up, &pwire, 1);
 
-        float chev_op = smoothstepf(2.1f, 3.0f, lc) * (1.0f - smoothstepf(7.8f, 8.6f, lc)) * 0.72f;
+        float chev_op = smoothstepf(2.2f, 3.2f, hero_lc) * (1.0f - smoothstepf(10.5f, 11.4f, hero_lc)) * 0.72f;
         if (chev_op > 0.01f) {
             const struct { Vec3 pos; float rz; } chevs[5] = {
                 { {-0.35f, -2.08f, 0.22f}, -PI_F * 0.5f }, { { 0.45f, -2.08f, 0.22f}, -PI_F * 0.5f },
@@ -775,7 +908,7 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
 
         sc_draw_bulb_glass_and_glow(vk, sc, bulb_m, hero_heat, t, 0.0f);
 
-        if (beat_idx == 2) {
+        if (sid == SC_HERO_VOLTAGE) {
             float op3 = smoothstepf(1.2f, 2.0f, lt) * fade_out;
             sc_add_callout(&st, vp, vk->width, vk->height, m4_mul_point(batt_m, v3(0, 1.35f, 0)), 165.0f, -120.0f, "+ Attracts", THEME_CORAL, op3);
             sc_add_callout(&st, vp, vk->width, vk->height, m4_mul_point(batt_m, v3(0, -1.25f, 0)), 190.0f, 110.0f, "− Pushes Electrons", THEME_CYAN, op3);
@@ -785,18 +918,16 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
             sc_add_callout(&st, vp, vk->width, vk->height, m4_mul_point(hero_circ_m, v3(-0.35f, -2.08f, 0)), 15.0f, -115.0f, "Electric Current", THEME_CYAN, op4);
         }
     }
-    else if (beat_idx == 4) {
-        // BEAT 5: VOLTAGE VS CURRENT (Stacked 1.5V Top vs 3.0V Bottom!)
+    else if (sid == SC_VOLTAGE_COMPARE) {
+        // VOLTAGE VS CURRENT (Stacked 1.5V Top vs 3.0V Bottom!)
         float s = lerpf(0.86f, 1.0f, ease_out_cubic(clampf(lt / 0.7f, 0.0f, 1.0f)));
         float yaw = lerpf(-0.14f, 0.14f, u);
         Mat4 root_m = m4_trs(v3(0.0f, 0.35f, 0.0f), v3(0.08f, yaw, 0.0f), v3(s, s, s));
 
-        // Divider bar
         PbrPush pdiv = sc_make_pbr(m4_mul(root_m, m4_trs(v3(0, 0.34f, 0), v3(0, 0, 0), v3(5.6f, 0.028f, 0.02f))),
                                    v4(0.25f, 0.34f, 0.48f, 0.75f), v4(0, 0, 0, 0), 0.5f, 0, 0, 1.0f);
         vk_engine_draw_mesh(vk, sc->m_box, &pdiv, 1);
 
-        // TOP CIRCUIT: 1.5V (1 cell, slow flow, dim glow)
         Mat4 top_m = m4_mul(root_m, m4_translate(v3(-0.2f, 1.82f, 0.0f)));
         Mat4 tb_m = m4_mul(top_m, m4_trs(v3(-1.75f, 0, 0), v3(0, 0, 0), v3(0.62f, 0.62f, 0.62f)));
         Mat4 tbulb_m = m4_mul(top_m, m4_trs(v3(1.55f, -0.18f, 0), v3(0, 0, 0), v3(0.62f, 0.62f, 0.62f)));
@@ -815,7 +946,6 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
         vk_engine_draw_mesh(vk, sc->m_vc_up_1, &pw_t, 1);
         sc_draw_bulb_glass_and_glow(vk, sc, tbulb_m, h_top, t, 0.0f);
 
-        // BOTTOM CIRCUIT: 3.0V (2 cells in series, 2.5x faster flow, dazzling glow!)
         Mat4 bot_m = m4_mul(root_m, m4_translate(v3(-0.2f, -1.12f, 0.0f)));
         Mat4 bb1_m = m4_mul(bot_m, m4_trs(v3(-2.22f, 0, 0), v3(0, 0, 0), v3(0.62f, 0.62f, 0.62f)));
         Mat4 bb2_m = m4_mul(bot_m, m4_trs(v3(-1.26f, 0, 0), v3(0, 0, 0), v3(0.62f, 0.62f, 0.62f)));
@@ -823,7 +953,6 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
         float h_bot = 1.18f * smoothstepf(0.4f, 1.5f, lt);
         sc_draw_battery(vk, sc, bb1_m, 1.0f, t * 1.4f);
         sc_draw_battery(vk, sc, bb2_m, 1.0f, t * 1.4f);
-        // Series copper jumper bar linking Cell 1 (+) to Cell 2 (-)
         PbrPush pj = sc_make_pbr(m4_mul(bot_m, m4_trs(v3(-1.74f, 0.0f, -0.35f), v3(0, 0, -0.52f), v3(0.055f, 1.85f, 0.055f))),
                                  v4(0.85f, 0.47f, 0.27f, 1.0f), v4(0, 0, 0, 0), 0.24f, 0.88f, 0, 0);
         vk_engine_draw_mesh(vk, sc->m_cyl_closed, &pj, 0);
@@ -844,9 +973,14 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
         sc_add_callout(&st, vp, vk->width, vk->height, m4_mul_point(top_m, v3(-0.2f, 1.25f, 0)), 15.0f, -62.0f, "1.5V · Slow Flow · Dim Light", THEME_CYAN, op);
         sc_add_callout(&st, vp, vk->width, vk->height, m4_mul_point(bot_m, v3(-0.2f, 1.25f, 0)), 15.0f, -55.0f, "3.0V · Fast Flow · Bright Light", THEME_GOLD, op);
     }
+    else if (sid == SC_MARBLE_INSTANT || sid == SC_INSIDE_BATTERY || sid == SC_CONV_VS_ELECTRON ||
+             sid == SC_OHMS_LAW || sid == SC_WATTS_POWER || sid == SC_FUSE ||
+             sid == SC_CAPACITOR || sid == SC_DIODE || sid == SC_PHONE_CHARGER ||
+             sid == SC_MOTOR || sid == SC_TRANSFORMER || sid == SC_BIRD_SAFETY) {
+        scenes_extended_render(sc, vk, &st, vp, sid, t, lt, beat_dur);
+    }
     else {
-        // BEATS 6–16 (Chapters 3, 4, 5 + Recap)
-        scenes_ch3_5_render(sc, vk, &st, vp, beat_idx, t, lt);
+        scenes_ch3_5_render(sc, vk, &st, vp, sid, t, lt, beat_dur);
     }
 
     uint8_t *rgba = vk_engine_end_frame_readback(vk);

@@ -5,7 +5,7 @@
 #include <cairo.h>
 #include <pango/pangocairo.h>
 
-#define MAX_CALLOUTS 4
+#define MAX_CALLOUTS 6
 
 typedef enum {
     THEME_CYAN = 0,
@@ -23,13 +23,23 @@ typedef struct {
 } HudCallout;
 
 typedef struct {
+    int enabled;
+    float opacity;
+    const char *formula_text;   // e.g. "I = V / R   →   6V / 1Ω = 6A"
+    const char *v_label;        // e.g. "6.0 V"
+    const char *a_label;        // e.g. "6.0 A"
+    const char *r_label;        // e.g. "1.0 Ω" or "1500 W"
+    const char *r_title;        // e.g. "OHMS" or "WATTS"
+    float v_frac;               // 0..1 bar fill
+    float a_frac;               // 0..1 bar fill
+    float r_frac;               // 0..1 bar fill
+} HudMeter;
+
+typedef struct {
     float progress; // 0..1
-    const char *series_label;
-    const char *kicker;
     const char *headline_markup;
     const char *caption_markup;
     const char *sub_pill_text;
-    const char *footer_text;
 
     float head_opacity;
     float head_slide_y;
@@ -37,8 +47,15 @@ typedef struct {
     float cap_slide_y;
     float sub_opacity;
     float sub_slide_y;
-    float footer_opacity;
-    float summary_local_t; // >= 0 activates the staggered V / A / Ω recap card stack
+    float summary_local_t; // >= 0 activates the staggered 4-card V / A / Ω / W recap stack
+
+    // Mini "Predict What Happens" countdown overlay (quiz_secs > 0 draws glowing badge)
+    float quiz_secs;       // Remaining seconds (3.0 -> 0.0)
+    const char *quiz_prompt;
+    float quiz_opacity;
+
+    // Optional live animated formula & gauge meter (Ohm's Law / Watts)
+    HudMeter meter;
 
     HudCallout callouts[MAX_CALLOUTS];
     int callout_count;

@@ -1,21 +1,19 @@
 # Educational Videos
 
-Programmatic 3D educational animations rendered natively to YouTube-ready MP4 videos using **C11 + Vulkan 1.3 (Mesa Lavapipe / GPU) + Cairo/Pango** piping raw RGBA8 frames directly into **FFmpeg** (zero temp files).
+Programmatic 3D educational animations rendered natively to Reels/TikTok/YouTube-ready MP4 videos using **C11 + Vulkan 1.3 (Mesa Lavapipe / GPU) + Cairo/Pango** piping raw RGBA8 frames directly into **FFmpeg** (zero temp frame files).
 
 ## Featured Video
 
-### How Electricity Works — Complete Beginner's Guide (2:00 · 9:16 Vertical)
-- **Native C/Vulkan 2-Minute MP4 (Primary — Upbeat Science Soundtrack):** [`videos/how-electricity-works/output/how_electricity_works_vk.mp4`](videos/how-electricity-works/output/how_electricity_works_vk.mp4)
-- **Standalone Upbeat Soundtrack (C11):** [`videos/how-electricity-works/output/electricity_soundtrack_upbeat.mp3`](videos/how-electricity-works/output/electricity_soundtrack_upbeat.mp3)
-- **Specs:** `1080×1920` (9:16), `30 fps`, `120.0s` (3,600 frames), `4× MSAA`, H.264 (`yuv420p`, `faststart`) + 48 kHz Stereo AAC (`192 kbps`, 108 BPM D-Major upbeat science track synthesized natively in C11), `~44.8 MB`
-- **Source:** [`c_vulkan/src/`](c_vulkan/src/) (`vk_engine.c`, `hud_cairo.c`, `scene.c`, `scenes_ch3_5.c`, `music_gen.c`, `sfx_gen.c`) & [`c_vulkan/shaders/`](c_vulkan/shaders/)
+### How Electricity Works — Complete 6-Minute Visual Guide (6:00 · 9:16 Vertical)
+- **Native C/Vulkan 6-Minute MP4 (Primary):** [`videos/how-electricity-works/output/how_electricity_works_vk.mp4`](videos/how-electricity-works/output/how_electricity_works_vk.mp4)
+- **Specs:** `1080×1920` (9:16 vertical for Instagram Reels / TikTok), `30 fps`, `360.0s` (10,800 frames), `4× MSAA`, H.264 (`yuv420p`, `faststart`) + 48 kHz Stereo AAC (`160 kbps`, 108 BPM D-Major upbeat science soundtrack synthesized natively in C11, `-13.2 LUFS`), `70.8 MB`
+- **Source:** [`c_vulkan/src/`](c_vulkan/src/) (`vk_engine.c`, `hud_cairo.c`, `scene.c`, `scenes_ch3_5.c`, `scenes_extended.c`, `music_gen.c`) & [`c_vulkan/shaders/`](c_vulkan/shaders/)
 
-#### Chapters & Beats (16 Scenes · 7.5s each)
-1. **Ch 1 · Atoms (`0:00 – 0:15`):** Copper Atom (nucleus & orbiting electrons) → Cutaway Copper Wire (free electrons drifting randomly)
-2. **Ch 2 · Voltage & Current (`0:15 – 0:37`):** Add a Battery (Voltage push) → Powering a Light Bulb (coiled filament glow & dynamic PointLight) → Stacked `1.5V` vs. `3.0V` comparison
-3. **Ch 3 · Resistance (`0:37 – 1:00`):** 3D Color-Banded Resistor Bottleneck → Conductors (copper) vs. Insulators (locked rubber) → Animated 3D Mechanical Knife Switch
-4. **Ch 4 · Circuits (`1:00 – 1:22`):** Series Circuit (1 bulb breaks → both out) → Parallel Circuit (2 lanes → Lane 2 keeps shining) → Short Circuit Overheating & Sparks
-5. **Ch 5 · DC, AC & Power Grid (`1:22 – 2:00`):** Direct Current (flat waveform) → Alternating Current (oscillating electrons & 3D sine wave) → Spinning N/S Magnet-in-Coil Generator → 3D Power Grid Diorama (Wind Turbine → Pylon → Transformer → Glowing Home) → 3-Key Recap (`V`, `A`, `Ω`)
+#### Full 28-Beat Curriculum (`0:00 – 6:00`)
+- **Atoms & Electron Flow (`0:00 – 1:37`):** Copper Atom → Free Electrons in Copper → *Why Lights Turn On Instantly* (packed glass marble tube) → *Inside a Battery* (cutaway chemical pump + discharging & recharging) → Voltage Push → Glowing Bulb Filament → *Conventional (`+ → −`) vs. Electron Flow (`− → +`)* → `1.5V` vs. `3.0V` comparison
+- **Resistance, Ohm's Law & Power (`1:37 – 2:30`):** 3D Color-Banded Resistor Bottleneck → *Ohm's Law (`I = V / R`)* with live animated `V / A / Ω` gauge → *Watts (`W = V × A`)* comparing an `8W` cool LED vs. a `1,500W` fiery heating coil → Conductors vs. Insulators
+- **Circuits & Protection (`2:30 – 3:36`):** Animated Mechanical Knife Switch → Series Circuit *(with 3-second "Predict!" countdown)* → Parallel Circuit *(with 3-second "Predict!" countdown)* → Short Circuit Overheating & Sparks → *How a Fuse Saves Your Home* (3D glass-tube fuse melting & snapping cleanly)
+- **Electronics, AC/DC & Power Grid (`3:36 – 6:00`):** *Capacitors* (parallel plates charging & flash-discharging) → *Diodes* (one-way semiconductor valve) → Direct Current (DC) → Alternating Current (AC) → *How Your Phone Charger Works* (`AC → 4-Diode Bridge → Smoothing Capacitor → 5V DC`) → Spinning Magnet Generator → *Electric Motors* (reverse of a generator spinning a 3D fan rotor) → *Inside a Transformer* (iron core ring stepping `4` turns → `12` turns) → Power Grid Diorama → *Why Birds Don't Get Shocked* (3D bird on 10,000V wire + 3rd Ground prong safety) → Clean 4-Essentials Recap (`V`, `A`, `Ω`, `W`)
 
 ## Build & Render (`c_vulkan/`)
 
@@ -29,22 +27,22 @@ Build and run:
 cd c_vulkan
 make
 
-# Render 12 PNG keyframes across the full 2 minutes in ~4.7 seconds
-./electricity_vk --keyframes 34,41.5,49,56.5,65.2,72.5,79.5,86.5,94,101.5,109,117.5
+# Render verification keyframes across the 6-minute timeline in ~5 seconds
+./electricity_vk --duration 360 --keyframes 28.5,46.0,79.0,115.0,132.0,166.5,209.5,226.0,235.5,274.0,300.0,314.0,340.0,355.0
 
-# Render full 2-minute 1080x1920 30fps 4x MSAA video
-./electricity_vk --out /tmp/video_silent.mp4 --duration 120 --fps 30 --msaa 4
+# Render full 6-minute 1080x1920 30fps 4x MSAA video (or split via --start-frame / --end-frame)
+./electricity_vk --out /tmp/video_silent.mp4 --duration 360 --fps 30 --msaa 4 --crf 21 --maxrate 1650
 
-# Synthesize 2-minute 48kHz stereo upbeat science soundtrack purely in C11 (~16s) & mux losslessly
-./music_gen --out /tmp/soundtrack.wav --duration 120
-ffmpeg -y -i /tmp/video_silent.mp4 -i /tmp/soundtrack.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart ../videos/how-electricity-works/output/how_electricity_works_vk.mp4
+# Synthesize 6-minute 48kHz stereo upbeat science soundtrack purely in C11 & mux losslessly
+./music_gen --out /tmp/soundtrack.wav --duration 360
+ffmpeg -y -i /tmp/video_silent.mp4 -i /tmp/soundtrack.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 160k -movflags +faststart ../videos/how-electricity-works/output/how_electricity_works_vk.mp4
 ```
 
 ## Benchmark (4-Core CPU-Only VM · 1080×1920)
 
-| Pipeline | 3D Resolution & AA | 2-Min Spec | Avg Speed | Total Time | Temp Disk |
-|---|---|---|---|---|---|
-| Legacy Three.js + 4× Chrome | `0.75×` WebGL, no MSAA | `24 fps` (2,880 frames) | `2.6 fps` | ~18.5 min | 2,880 JPEGs |
-| **C11 + Vulkan (Lavapipe) + Cairo** | **Full `1.0×` native + `4× MSAA`** | **`30 fps` (3,600 frames)** | **`5.42 fps`** | **~11.0 min** | **0 bytes (stdin pipe)** |
+| Pipeline | 3D Resolution & AA | Output Spec | Avg Speed | Temp Disk |
+|---|---|---|---|---|
+| Legacy Three.js + 4× Chrome | `0.75×` WebGL, no MSAA | `24 fps` | `2.6 fps` | Thousands of JPEGs |
+| **C11 + Vulkan (Lavapipe) + Cairo** | **Full `1.0×` native + `4× MSAA`** | **`30 fps` (10,800 frames / 6:00)** | **`~6.0 fps`** | **0 bytes (stdin pipe)** |
 
 *(Earlier Three.js prototype remains archived under `videos/how-electricity-works/` & `scripts/render.mjs`.)*

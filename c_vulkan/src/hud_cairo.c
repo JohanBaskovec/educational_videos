@@ -1,5 +1,6 @@
 #include "hud_cairo.h"
 #include "math3d.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -42,7 +43,7 @@ int hud_init(HudCairo *hud, int width, int height) {
     cairo_t *vc = cairo_create(hud->bg_vignette);
     cairo_pattern_t *vgrad = cairo_pattern_create_linear(0, 0, 0, height);
     cairo_pattern_add_color_stop_rgba(vgrad, 0.00, 0.015, 0.027, 0.055, 0.74);
-    cairo_pattern_add_color_stop_rgba(vgrad, 0.19, 0.015, 0.027, 0.055, 0.00);
+    cairo_pattern_add_color_stop_rgba(vgrad, 0.18, 0.015, 0.027, 0.055, 0.00);
     cairo_pattern_add_color_stop_rgba(vgrad, 0.72, 0.015, 0.027, 0.055, 0.00);
     cairo_pattern_add_color_stop_rgba(vgrad, 1.00, 0.015, 0.027, 0.055, 0.86);
     cairo_set_source(vc, vgrad);
@@ -107,45 +108,13 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 
     // -----------------------------------------------------------------------
-    // 1. TOP BAR: Series Pill + Gradient Progress Bar
+    // 1. SLEEK TOP PROGRESS BAR (No chapter badge!)
     // -----------------------------------------------------------------------
-    double top_y = 94.0;
-    double left_x = 80.0;
-    double pill_h = 46.0;
-
-    // Measure series pill text
-    PangoLayout *sp_lay = pango_cairo_create_layout(cr);
-    PangoFontDescription *sp_desc = pango_font_description_from_string("Inter Bold 16");
-    pango_layout_set_font_description(sp_lay, sp_desc);
-    pango_layout_set_text(sp_lay, st->series_label ? st->series_label : "ELECTRICITY 101 · C + VULKAN", -1);
-    int sp_w, sp_h;
-    pango_layout_get_pixel_size(sp_lay, &sp_w, &sp_h);
-    double pill_w = sp_w + 64.0;
-
-    rounded_rect_path(cr, left_x, top_y, pill_w, pill_h, pill_h * 0.5);
-    cairo_set_source_rgba(cr, 0.059, 0.090, 0.165, 0.78);
-    cairo_fill_preserve(cr);
-    cairo_set_source_rgba(cr, 0.220, 0.741, 0.973, 0.36);
-    cairo_set_line_width(cr, 1.5);
-    cairo_stroke(cr);
-
-    // Glowing cyan dot
-    cairo_arc(cr, left_x + 26.0, top_y + pill_h * 0.5, 5.5, 0, 2 * M_PI);
-    cairo_set_source_rgba(cr, 0.220, 0.741, 0.973, 1.0);
-    cairo_fill(cr);
-
-    cairo_move_to(cr, left_x + 42.0, top_y + (pill_h - sp_h) * 0.5);
-    cairo_set_source_rgba(cr, 0.729, 0.902, 0.992, 1.0);
-    pango_cairo_show_layout(cr, sp_lay);
-    pango_font_description_free(sp_desc);
-    g_object_unref(sp_lay);
-
-    // Progress bar track
-    double bar_x = left_x + pill_w + 22.0;
-    double bar_w = (W - 80.0) - bar_x;
-    double bar_y = top_y + pill_h * 0.5 - 3.0;
+    double bar_x = 84.0;
+    double bar_w = (W - 84.0) - bar_x;
+    double bar_y = 104.0;
     rounded_rect_path(cr, bar_x, bar_y, bar_w, 6.0, 3.0);
-    cairo_set_source_rgba(cr, 0.580, 0.639, 0.722, 0.24);
+    cairo_set_source_rgba(cr, 0.580, 0.639, 0.722, 0.22);
     cairo_fill(cr);
 
     double fill_w = bar_w * clampf(st->progress, 0.0f, 1.0f);
@@ -161,19 +130,98 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
     }
 
     // -----------------------------------------------------------------------
-    // 2. UPPER SAFE HEADLINE (Kicker + Bold Display Title)
+    // 2. UPPER SAFE BOLD HEADLINE (Clean, no chapter kicker!)
     // -----------------------------------------------------------------------
-    if (st->head_opacity > 0.01f) {
-        draw_pango_centered(cr, st->kicker, "Inter Bold 19",
-                            W * 0.5, 174.0 + st->head_slide_y, 940.0,
-                            0.220, 0.741, 0.973, st->head_opacity, 1.0, 0);
-        draw_pango_centered(cr, st->headline_markup, "Inter Display Heavy 44",
-                            W * 0.5, 214.0 + st->head_slide_y, 980.0,
-                            1.0, 1.0, 1.0, st->head_opacity, 1.05, 1);
+    if (st->head_opacity > 0.01f && st->headline_markup) {
+        draw_pango_centered(cr, st->headline_markup, "Inter Display Heavy 46",
+                            W * 0.5, 162.0 + st->head_slide_y, 960.0,
+                            1.0, 1.0, 1.0, st->head_opacity, 1.06, 1);
     }
 
     // -----------------------------------------------------------------------
-    // 3. 3D-PROJECTED CALLOUTS + DASHED LEADER LINES
+    // 2B. LIVE ANIMATED FORMULA & V / A / Ω-W METER (Ohm's Law & Watts Beats)
+    // -----------------------------------------------------------------------
+    if (st->meter.enabled && st->meter.opacity > 0.01f) {
+        double mop = st->meter.opacity;
+        double mw = 860.0, mh = 148.0;
+        double mx = (W - mw) * 0.5;
+        double my = 296.0;
+
+        rounded_rect_path(cr, mx, my + 8.0, mw, mh, 24.0);
+        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.36 * mop);
+        cairo_fill(cr);
+
+        rounded_rect_path(cr, mx, my, mw, mh, 24.0);
+        cairo_set_source_rgba(cr, 0.035, 0.059, 0.114, 0.88 * mop);
+        cairo_fill_preserve(cr);
+        cairo_set_line_width(cr, 1.6);
+        cairo_set_source_rgba(cr, 0.220, 0.741, 0.973, 0.38 * mop);
+        cairo_stroke(cr);
+
+        if (st->meter.formula_text) {
+            draw_pango_centered(cr, st->meter.formula_text, "Inter Bold 22",
+                                W * 0.5, my + 18.0, mw - 40.0,
+                                0.96, 0.98, 1.0, mop, 1.0, 0);
+        }
+
+        const struct {
+            const char *title;
+            const char *val;
+            float frac;
+            CalloutTheme th;
+        } bars[3] = {
+            { "VOLTS", st->meter.v_label, st->meter.v_frac, THEME_GOLD },
+            { "AMPS",  st->meter.a_label, st->meter.a_frac, THEME_CYAN },
+            { st->meter.r_title ? st->meter.r_title : "OHMS", st->meter.r_label, st->meter.r_frac, THEME_CORAL },
+        };
+
+        double col_w = (mw - 84.0) / 3.0;
+        for (int i = 0; i < 3; i++) {
+            double bx = mx + 28.0 + i * (col_w + 14.0);
+            double by = my + 66.0;
+            double tr, tg, tb;
+            theme_rgb(bars[i].th, &tr, &tg, &tb);
+
+            // Title & live value
+            PangoLayout *tl = pango_cairo_create_layout(cr);
+            PangoFontDescription *td = pango_font_description_from_string("Inter Bold 14");
+            pango_layout_set_font_description(tl, td);
+            pango_layout_set_text(tl, bars[i].title, -1);
+            cairo_move_to(cr, bx, by);
+            cairo_set_source_rgba(cr, 0.64, 0.72, 0.82, mop);
+            pango_cairo_show_layout(cr, tl);
+            pango_font_description_free(td);
+            g_object_unref(tl);
+
+            if (bars[i].val) {
+                PangoLayout *vl = pango_cairo_create_layout(cr);
+                PangoFontDescription *vd = pango_font_description_from_string("Inter Display Heavy 20");
+                pango_layout_set_font_description(vl, vd);
+                pango_layout_set_text(vl, bars[i].val, -1);
+                int vw, vh;
+                pango_layout_get_pixel_size(vl, &vw, &vh);
+                cairo_move_to(cr, bx + col_w - vw, by - 4.0);
+                cairo_set_source_rgba(cr, tr, tg, tb, mop);
+                pango_cairo_show_layout(cr, vl);
+                pango_font_description_free(vd);
+                g_object_unref(vl);
+            }
+
+            // Gauge track
+            double ty = by + 34.0;
+            rounded_rect_path(cr, bx, ty, col_w, 14.0, 7.0);
+            cairo_set_source_rgba(cr, 0.30, 0.38, 0.50, 0.32 * mop);
+            cairo_fill(cr);
+
+            double fw = col_w * clampf(bars[i].frac, 0.04f, 1.0f);
+            rounded_rect_path(cr, bx, ty, fw, 14.0, 7.0);
+            cairo_set_source_rgba(cr, tr, tg, tb, 0.92 * mop);
+            cairo_fill(cr);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. 3D-PROJECTED CALLOUTS + DASHED LEADER LINES (Up to 6 callouts!)
     // -----------------------------------------------------------------------
     for (int i = 0; i < st->callout_count && i < MAX_CALLOUTS; i++) {
         const HudCallout *c = &st->callouts[i];
@@ -205,18 +253,18 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
 
         // Measure pill text
         PangoLayout *cl = pango_cairo_create_layout(cr);
-        PangoFontDescription *cd = pango_font_description_from_string("Inter Bold 19");
+        PangoFontDescription *cd = pango_font_description_from_string("Inter Bold 18");
         pango_layout_set_font_description(cl, cd);
         pango_layout_set_text(cl, c->label, -1);
         int cw, ch;
         pango_layout_get_pixel_size(cl, &cw, &ch);
 
-        double pw = cw + 58.0;
-        double ph = ch + 24.0;
+        double pw = cw + 54.0;
+        double ph = ch + 22.0;
         double px = c->label_x - pw * 0.5;
         double py = c->label_y - ph * 0.5;
 
-        rounded_rect_path(cr, px, py, pw, ph, 16.0);
+        rounded_rect_path(cr, px, py, pw, ph, 15.0);
         cairo_set_source_rgba(cr, 0.031, 0.055, 0.110, 0.90 * c->opacity);
         cairo_fill_preserve(cr);
         cairo_set_line_width(cr, 1.8);
@@ -224,11 +272,11 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
         cairo_stroke(cr);
 
         // Accent dot inside pill
-        cairo_arc(cr, px + 24.0, py + ph * 0.5, 6.5, 0, 2 * M_PI);
+        cairo_arc(cr, px + 22.0, py + ph * 0.5, 6.0, 0, 2 * M_PI);
         cairo_set_source_rgba(cr, tr, tg, tb, c->opacity);
         cairo_fill(cr);
 
-        cairo_move_to(cr, px + 40.0, py + (ph - ch) * 0.5);
+        cairo_move_to(cr, px + 36.0, py + (ph - ch) * 0.5);
         cairo_set_source_rgba(cr, 0.973, 0.980, 0.988, c->opacity);
         pango_cairo_show_layout(cr, cl);
 
@@ -237,7 +285,71 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
     }
 
     // -----------------------------------------------------------------------
-    // 3B. STAGGERED 3-KEY SUMMARY CARDS (Beat 16 Recap)
+    // 3B. MINI "PREDICT WHAT HAPPENS" COUNTDOWN PILL (Reels/TikTok Hook!)
+    // -----------------------------------------------------------------------
+    if (st->quiz_secs > 0.01f && st->quiz_opacity > 0.01f && st->quiz_prompt) {
+        double qop = st->quiz_opacity;
+        PangoLayout *ql = pango_cairo_create_layout(cr);
+        PangoFontDescription *qd = pango_font_description_from_string("Inter Bold 22");
+        pango_layout_set_font_description(ql, qd);
+        pango_layout_set_text(ql, st->quiz_prompt, -1);
+        int qw, qh;
+        pango_layout_get_pixel_size(ql, &qw, &qh);
+
+        double pw = qw + 114.0;
+        double ph = 72.0;
+        double px = (W - pw) * 0.5;
+        double py = 298.0;
+
+        rounded_rect_path(cr, px, py + 8.0, pw, ph, ph * 0.5);
+        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.45 * qop);
+        cairo_fill(cr);
+
+        rounded_rect_path(cr, px, py, pw, ph, ph * 0.5);
+        cairo_set_source_rgba(cr, 0.055, 0.082, 0.165, 0.94 * qop);
+        cairo_fill_preserve(cr);
+        cairo_set_line_width(cr, 2.2);
+        cairo_set_source_rgba(cr, 0.984, 0.749, 0.141, 0.82 * qop);
+        cairo_stroke(cr);
+
+        // Circular countdown ring on the left inside the pill
+        double rcx = px + 40.0, rcy = py + ph * 0.5;
+        double frac = clampf(st->quiz_secs / 3.0f, 0.0f, 1.0f);
+        cairo_arc(cr, rcx, rcy, 22.0, 0, 2 * M_PI);
+        cairo_set_line_width(cr, 4.0);
+        cairo_set_source_rgba(cr, 0.984, 0.749, 0.141, 0.22 * qop);
+        cairo_stroke(cr);
+
+        cairo_arc(cr, rcx, rcy, 22.0, -M_PI * 0.5, -M_PI * 0.5 + 2.0 * M_PI * frac);
+        cairo_set_line_width(cr, 4.5);
+        cairo_set_source_rgba(cr, 0.984, 0.749, 0.141, qop);
+        cairo_stroke(cr);
+
+        char nbuf[16];
+        int sec_num = (int)ceilf(st->quiz_secs);
+        if (sec_num < 1) sec_num = 1;
+        snprintf(nbuf, sizeof(nbuf), "%d", sec_num);
+        PangoLayout *nl = pango_cairo_create_layout(cr);
+        PangoFontDescription *nd = pango_font_description_from_string("Inter Display Heavy 22");
+        pango_layout_set_font_description(nl, nd);
+        pango_layout_set_text(nl, nbuf, -1);
+        int nw, nh;
+        pango_layout_get_pixel_size(nl, &nw, &nh);
+        cairo_move_to(cr, rcx - nw * 0.5, rcy - nh * 0.5);
+        cairo_set_source_rgba(cr, 0.984, 0.749, 0.141, qop);
+        pango_cairo_show_layout(cr, nl);
+        pango_font_description_free(nd);
+        g_object_unref(nl);
+
+        cairo_move_to(cr, px + 80.0, py + (ph - qh) * 0.5);
+        cairo_set_source_rgba(cr, 1.0, 0.98, 0.92, qop);
+        pango_cairo_show_layout(cr, ql);
+        pango_font_description_free(qd);
+        g_object_unref(ql);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3C. STAGGERED 4-KEY SUMMARY CARDS (Finale Recap — No "Thanks for watching"!)
     // -----------------------------------------------------------------------
     if (st->summary_local_t >= 0.0f) {
         const struct {
@@ -245,20 +357,21 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
             const char *title;
             const char *desc;
             CalloutTheme theme;
-        } items[3] = {
-            { "V", "Voltage (Volts)",    "The electrical push that moves electrons", THEME_GOLD  },
-            { "A", "Current (Amps)",     "How fast electrons flow around the loop",  THEME_CYAN  },
-            { "Ω", "Resistance (Ohms)",  "Slows the flow to create heat & light",    THEME_CORAL },
+        } items[4] = {
+            { "V", "Voltage (Volts)",    "The electrical push driving electrons",  THEME_GOLD  },
+            { "A", "Current (Amps)",     "How many electrons flow per second",     THEME_CYAN  },
+            { "Ω", "Resistance (Ohms)",  "Slows flow to create heat & light",      THEME_CORAL },
+            { "W", "Power (Watts)",      "Total energy delivered: Volts × Amps",   THEME_GREEN },
         };
 
         double card_w = 860.0;
-        double card_h = 132.0;
-        double start_y = 435.0;
-        double gap = 24.0;
+        double card_h = 126.0;
+        double start_y = 355.0;
+        double gap = 22.0;
         double cx = (W - card_w) * 0.5;
 
-        for (int i = 0; i < 3; i++) {
-            float p = smoothstepf(0.35f + i * 0.75f, 0.95f + i * 0.75f, st->summary_local_t);
+        for (int i = 0; i < 4; i++) {
+            float p = smoothstepf(0.30f + i * 0.65f, 0.90f + i * 0.65f, st->summary_local_t);
             if (p <= 0.01f) continue;
             double slide = (1.0 - ease_out_cubic(p)) * 24.0;
             double cy = start_y + i * (card_h + gap) + slide;
@@ -280,8 +393,8 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
             cairo_stroke(cr);
 
             // Colored square icon badge
-            double bx = cx + 32.0, by = cy + (card_h - 74.0) * 0.5;
-            rounded_rect_path(cr, bx, by, 74.0, 74.0, 20.0);
+            double bx = cx + 30.0, by = cy + (card_h - 72.0) * 0.5;
+            rounded_rect_path(cr, bx, by, 72.0, 72.0, 20.0);
             cairo_set_source_rgba(cr, tr, tg, tb, 0.16 * p);
             cairo_fill_preserve(cr);
             cairo_set_line_width(cr, 1.6);
@@ -295,7 +408,7 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
             pango_layout_set_text(sl, items[i].sym, -1);
             int sw, sh;
             pango_layout_get_pixel_size(sl, &sw, &sh);
-            cairo_move_to(cr, bx + (74.0 - sw) * 0.5, by + (74.0 - sh) * 0.5);
+            cairo_move_to(cr, bx + (72.0 - sw) * 0.5, by + (72.0 - sh) * 0.5);
             cairo_set_source_rgba(cr, tr, tg, tb, p);
             pango_cairo_show_layout(cr, sl);
             pango_font_description_free(sd);
@@ -303,20 +416,20 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
 
             // Title & description
             PangoLayout *tl = pango_cairo_create_layout(cr);
-            PangoFontDescription *td = pango_font_description_from_string("Inter Bold 25");
+            PangoFontDescription *td = pango_font_description_from_string("Inter Bold 24");
             pango_layout_set_font_description(tl, td);
             pango_layout_set_text(tl, items[i].title, -1);
-            cairo_move_to(cr, bx + 98.0, cy + 28.0);
+            cairo_move_to(cr, bx + 96.0, cy + 25.0);
             cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, p);
             pango_cairo_show_layout(cr, tl);
             pango_font_description_free(td);
             g_object_unref(tl);
 
             PangoLayout *dl = pango_cairo_create_layout(cr);
-            PangoFontDescription *dd = pango_font_description_from_string("Inter Medium 20");
+            PangoFontDescription *dd = pango_font_description_from_string("Inter Medium 19");
             pango_layout_set_font_description(dl, dd);
             pango_layout_set_text(dl, items[i].desc, -1);
-            cairo_move_to(cr, bx + 98.0, cy + 72.0);
+            cairo_move_to(cr, bx + 96.0, cy + 68.0);
             cairo_set_source_rgba(cr, 0.796, 0.835, 0.882, p);
             pango_cairo_show_layout(cr, dl);
             pango_font_description_free(dd);
@@ -325,7 +438,7 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
     }
 
     // -----------------------------------------------------------------------
-    // 4. LOWER-SAFE CAPTION CARD + SUB-PILL + FOOTER TEASER
+    // 4. LOWER-SAFE CAPTION CARD + SUB-PILL (Instagram/TikTok Safe Zone!)
     // -----------------------------------------------------------------------
     double card_bottom = H - 360.0;
     if (st->cap_opacity > 0.01f && st->caption_markup) {
@@ -392,12 +505,6 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
 
         pango_font_description_free(sd);
         g_object_unref(sl);
-    }
-
-    if (st->footer_opacity > 0.01f && st->footer_text) {
-        draw_pango_centered(cr, st->footer_text, "Inter SemiBold 19",
-                            W * 0.5, H - 235.0, 900.0,
-                            0.580, 0.639, 0.722, 0.92 * st->footer_opacity, 1.0, 0);
     }
 
     cairo_surface_flush(hud->surface);

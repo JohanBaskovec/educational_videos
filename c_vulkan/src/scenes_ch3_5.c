@@ -176,50 +176,50 @@ int scenes_ch3_5_init(ElectricityScene *sc, VkEngine *vk) {
 // ---------------------------------------------------------------------------
 // Dynamic Bulb / Heat PointLight Prepass for Beats 6–16
 // ---------------------------------------------------------------------------
-void scenes_ch3_5_prepass_light(ElectricityScene *sc, int beat_idx, float t, float lt, Vec3 *out_pos, float *out_int) {
-    (void)sc;
+void scenes_ch3_5_prepass_light(ElectricityScene *sc, SceneId sid, float t, float lt, float beat_dur, Vec3 *out_pos, float *out_int) {
+    (void)sc; (void)beat_dur;
     *out_pos = v3(1.1f, 1.0f, 0.4f);
     *out_int = 0.0f;
-    switch (beat_idx) {
-        case 5: // Resistance red-orange glow
+    switch (sid) {
+        case SC_RESISTOR: // Resistance red-orange glow
             *out_pos = v3(0.0f, 0.55f, 0.6f);
             *out_int = 7.0f;
             break;
-        case 7: { // Switch bulb
-            float open_amt = smoothstepf(2.35f, 2.85f, lt) * (1.0f - smoothstepf(5.35f, 5.85f, lt));
+        case SC_SWITCH: { // Switch bulb (opens at 3.6s, closes at 8.2s)
+            float open_amt = smoothstepf(3.5f, 4.0f, lt) * (1.0f - smoothstepf(8.0f, 8.5f, lt));
             *out_pos = v3(1.15f, 1.25f, 0.3f);
             *out_int = (1.0f - open_amt) * 18.0f;
             break;
         }
-        case 8: // Series bulbs
+        case SC_SERIES_QUIZ: // Series bulbs (breaks after 3s quiz countdown at 6.2s!)
             *out_pos = v3(0.9f, 1.0f, 0.4f);
-            *out_int = (lt < 3.6f) ? 13.0f : 0.0f;
+            *out_int = (lt < 6.2f) ? 13.0f : 0.0f;
             break;
-        case 9: // Parallel bottom bulb stays shining!
+        case SC_PARALLEL_QUIZ: // Parallel bottom bulb stays shining!
             *out_pos = v3(0.85f, -0.3f, 0.4f);
             *out_int = 18.0f;
             break;
-        case 10: // Short circuit
-            if (lt < 2.45f) {
+        case SC_SHORT_CIRCUIT: // Short circuit (wire drops 3.0s, surge 3.7s)
+            if (lt < 3.7f) {
                 *out_pos = v3(1.3f, 1.2f, 0.3f);
                 *out_int = 17.0f;
             } else {
                 *out_pos = v3(-0.45f, 0.65f, 0.5f);
-                *out_int = smoothstepf(2.45f, 4.2f, lt) * 16.0f;
+                *out_int = smoothstepf(3.7f, 5.5f, lt) * 16.0f;
             }
             break;
-        case 11:
-        case 12: // DC & AC glowing bulb
+        case SC_DC:
+        case SC_AC: // DC & AC glowing bulb
             *out_pos = v3(1.25f, 0.95f, 0.3f);
             *out_int = 18.0f;
             break;
-        case 13: // Generator bulb
+        case SC_GENERATOR: // Generator bulb
             *out_pos = v3(1.75f, -0.9f, 0.4f);
             *out_int = 12.0f + 5.0f * fabsf(sinf(lt * 2.6f));
             break;
-        case 14: // Home windows lit
+        case SC_POWER_GRID: // Home windows lit
             *out_pos = v3(2.55f, 0.1f, 0.9f);
-            *out_int = smoothstepf(0.9f, 2.2f, lt) * 12.0f;
+            *out_int = smoothstepf(1.2f, 2.8f, lt) * 12.0f;
             break;
         default:
             break;
@@ -227,18 +227,17 @@ void scenes_ch3_5_prepass_light(ElectricityScene *sc, int beat_idx, float t, flo
 }
 
 // ---------------------------------------------------------------------------
-// Render Beats 6–16 (Chapters 3, 4, 5 & Finale Recap)
+// Render Existing Ch 3-5 Scenes + Upgraded Quiz Beats & 4-Card Recap
 // ---------------------------------------------------------------------------
-void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 vp, int beat_idx, float t, float lt) {
-    float beat_dur = 7.5f;
+void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 vp, SceneId sid, float t, float lt, float beat_dur) {
     float u = ease_in_out_cubic(clampf(lt / beat_dur, 0.0f, 1.0f));
-    float fade_out = (beat_idx < 15) ? (1.0f - smoothstepf(beat_dur - 0.42f, beat_dur, lt)) : 1.0f;
+    float fade_out = (sid != SC_RECAP_4) ? (1.0f - smoothstepf(beat_dur - 0.42f, beat_dur, lt)) : 1.0f;
     float call_op = smoothstepf(0.55f, 1.20f, lt) * fade_out;
 
     // =======================================================================
-    // BEAT 6 (idx 5): WHAT IS RESISTANCE? (Resistor Bottleneck + Heat)
+    // SC_RESISTOR: WHAT IS RESISTANCE? (Resistor Bottleneck + Heat)
     // =======================================================================
-    if (beat_idx == 5) {
+    if (sid == SC_RESISTOR) {
         float s = lerpf(0.82f, 0.92f, ease_out_cubic(clampf(lt / 0.7f, 0.0f, 1.0f)));
         Mat4 gm = m4_trs(v3(0.0f, 0.45f, 0.0f), v3(0.15f, lerpf(-0.22f, 0.22f, u), 0.0f), v3(s, s, s));
         float hp = 0.72f + 0.22f * sinf(t * 4.2f);
@@ -304,7 +303,7 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
     // =======================================================================
     // BEAT 7 (idx 6): CONDUCTORS VS INSULATORS (Copper Top vs Rubber Bottom)
     // =======================================================================
-    else if (beat_idx == 6) {
+    else if (sid == SC_COND_INSUL) {
         float s = lerpf(0.80f, 0.90f, ease_out_cubic(clampf(lt / 0.7f, 0.0f, 1.0f)));
         Mat4 root = m4_trs(v3(0.0f, 0.38f, 0.0f), v3(0.10f, lerpf(-0.18f, 0.18f, u), 0.0f), v3(s, s, s));
 
@@ -355,13 +354,13 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
     }
 
     // =======================================================================
-    // BEAT 8 (idx 7): OPEN VS CLOSED CIRCUIT (3D Mechanical Knife Switch!)
+    // SC_SWITCH: OPEN VS CLOSED CIRCUIT (3D Mechanical Knife Switch!)
     // =======================================================================
-    else if (beat_idx == 7) {
+    else if (sid == SC_SWITCH) {
         Mat4 gm = m4_trs(v3(-0.32f, 0.68f, 0.0f), v3(0.10f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(1, 1, 1));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
 
-        float open_amt = smoothstepf(2.35f, 2.85f, lt) * (1.0f - smoothstepf(5.35f, 5.85f, lt));
+        float open_amt = smoothstepf(3.5f, 4.0f, lt) * (1.0f - smoothstepf(8.0f, 8.5f, lt));
         float closed = 1.0f - open_amt;
 
         Mat4 batt_m = m4_mul(gm, m4_trs(v3(-1.72f, -0.35f, 0), v3(0, 0, 0), v3(0.95f, 0.95f, 0.95f)));
@@ -385,7 +384,7 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         vk_engine_draw_mesh(vk, sc->m_box, &pblade, 0);
         vk_engine_draw_mesh(vk, sc->m_cyl_closed, &phand, 0);
 
-        float seg1 = fminf(lt, 2.55f), seg2 = lt > 5.65f ? (lt - 5.65f) : 0.0f;
+        float seg1 = fminf(lt, 3.7f), seg2 = lt > 8.3f ? (lt - 8.3f) : 0.0f;
         float dist = fmodf((seg1 + seg2) * 0.125f, 1.0f);
         for (int i = 0; i < 32; i++) {
             Vec3 p = catmull_rom_eval(sc->sw_loop, 16, fmodf((float)i / 32.0f + dist, 1.0f), 1);
@@ -408,15 +407,22 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
     }
 
     // =======================================================================
-    // BEAT 9 (idx 8): SERIES CIRCUITS (2 Bulbs, 1 Path — 1 Breaks -> Both Out!)
+    // SC_SERIES_QUIZ: SERIES CIRCUIT + 3-SECOND "PREDICT!" COUNTDOWN!
     // =======================================================================
-    else if (beat_idx == 8) {
-        Mat4 gm = m4_trs(v3(-0.22f, 0.65f, 0.0f), v3(0.10f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(1, 1, 1));
+    else if (sid == SC_SERIES_QUIZ) {
+        Mat4 gm = m4_trs(v3(-0.22f, 0.45f, 0.0f), v3(0.10f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(0.95f, 0.95f, 0.95f));
         sc_draw_floor_grid(vk, sc, gm, -2.35f);
 
-        int broken = (lt >= 3.6f);
+        // 3-second Predict countdown from 3.2s to 6.2s before Bulb 1 snaps!
+        if (lt >= 3.2f && lt < 6.2f) {
+            st->quiz_secs = 6.2f - lt;
+            st->quiz_prompt = "PREDICT: If Bulb 1 breaks, what happens to Bulb 2?";
+            st->quiz_opacity = smoothstepf(3.2f, 3.55f, lt) * (1.0f - smoothstepf(5.95f, 6.2f, lt));
+        }
+
+        int broken = (lt >= 6.2f);
         float alive = broken ? 0.0f : 1.0f;
-        float bflash = broken ? fmaxf(0.0f, 1.0f - (lt - 3.6f) / 0.65f) : 0.0f;
+        float bflash = broken ? fmaxf(0.0f, 1.0f - (lt - 6.2f) / 0.65f) : 0.0f;
 
         Mat4 batt_m = m4_mul(gm, m4_trs(v3(-1.95f, -0.35f, 0), v3(0, 0, 0), v3(0.85f, 0.85f, 0.85f)));
         Mat4 b1_m   = m4_mul(gm, m4_trs(v3( 0.32f,  0.42f, 0), v3(0, 0, 0), v3(0.74f, 0.74f, 0.74f)));
@@ -425,7 +431,7 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         sc_draw_bulb_opaque(vk, sc, b1_m, alive * 0.68f, t, broken);
         sc_draw_bulb_opaque(vk, sc, b2_m, alive * 0.68f, t, 0);
 
-        float dist = fmodf(fminf(lt, 3.6f) * 0.115f, 1.0f);
+        float dist = fmodf(fminf(lt, 6.2f) * 0.115f, 1.0f);
         for (int i = 0; i < 32; i++) {
             Vec3 p = catmull_rom_eval(sc->ser_loop, 19, fmodf((float)i / 32.0f + dist, 1.0f), 1);
             if (p.x < -1.65f && p.y > -1.32f && p.y < 0.78f) continue;
@@ -442,22 +448,28 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         Vec3 b1w = m4_mul_point(b1_m, v3(0, 1.35f, 0));
         Vec3 b2w = m4_mul_point(b2_m, v3(0, 1.35f, 0));
         if (!broken) {
-            sc_add_callout(st, vp, vk->width, vk->height, b1w, -15.0f, -105.0f, "Shared Single Path", THEME_CYAN, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, b1w, -15.0f, -90.0f, "Shared Single Path", THEME_CYAN, call_op);
         } else {
-            sc_add_callout(st, vp, vk->width, vk->height, b1w, -25.0f, -105.0f, "Bulb 1 Breaks!", THEME_CORAL, call_op);
-            sc_add_callout(st, vp, vk->width, vk->height, b2w, -120.0f, 165.0f, "Bulb 2 Goes Out Too", THEME_CORAL, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, b1w, -25.0f, -95.0f, "Bulb 1 Breaks!", THEME_CORAL, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, b2w, -120.0f, 165.0f, "Bulb 2 Goes Out Too!", THEME_CORAL, call_op);
         }
     }
 
     // =======================================================================
-    // BEAT 10 (idx 9): PARALLEL CIRCUITS (2 Lanes — Lane 2 Keeps Shining!)
+    // SC_PARALLEL_QUIZ: PARALLEL CIRCUIT + 3-SECOND "PREDICT!" COUNTDOWN!
     // =======================================================================
-    else if (beat_idx == 9) {
-        Mat4 gm = m4_trs(v3(-0.22f, 0.58f, 0.0f), v3(0.08f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(1, 1, 1));
+    else if (sid == SC_PARALLEL_QUIZ) {
+        Mat4 gm = m4_trs(v3(-0.22f, 0.40f, 0.0f), v3(0.08f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(0.95f, 0.95f, 0.95f));
         sc_draw_floor_grid(vk, sc, gm, -2.35f);
 
-        int top_broken = (lt >= 3.5f);
-        float bflash = top_broken ? fmaxf(0.0f, 1.0f - (lt - 3.5f) / 0.65f) : 0.0f;
+        if (lt >= 3.2f && lt < 6.2f) {
+            st->quiz_secs = 6.2f - lt;
+            st->quiz_prompt = "PREDICT: If Top Bulb breaks, does Bottom stay lit?";
+            st->quiz_opacity = smoothstepf(3.2f, 3.55f, lt) * (1.0f - smoothstepf(5.95f, 6.2f, lt));
+        }
+
+        int top_broken = (lt >= 6.2f);
+        float bflash = top_broken ? fmaxf(0.0f, 1.0f - (lt - 6.2f) / 0.65f) : 0.0f;
 
         Mat4 batt_m = m4_mul(gm, m4_trs(v3(-2.02f, -0.25f, 0), v3(0, 0, 0), v3(0.85f, 0.85f, 0.85f)));
         Mat4 bt_m   = m4_mul(gm, m4_trs(v3( 1.05f,  1.02f, 0), v3(0, 0, 0), v3(0.56f, 0.56f, 0.56f)));
@@ -466,7 +478,7 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         sc_draw_bulb_opaque(vk, sc, bt_m, top_broken ? 0.0f : 1.0f, t, top_broken);
         sc_draw_bulb_opaque(vk, sc, bb_m, 1.05f, t, 0);
 
-        float d_top = fmodf(fminf(lt, 3.5f) * 0.125f, 1.0f);
+        float d_top = fmodf(fminf(lt, 6.2f) * 0.125f, 1.0f);
         float d_bot = fmodf(lt * 0.13f, 1.0f);
         for (int i = 0; i < 16; i++) {
             Vec3 p = catmull_rom_eval(sc->par_loop_top, 11, fmodf((float)i / 16.0f + d_top, 1.0f), 1);
@@ -493,32 +505,32 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         Vec3 tw = m4_mul_point(bt_m, v3(0, 1.35f, 0));
         Vec3 bw = m4_mul_point(bb_m, v3(0, 0.50f, 0));
         if (!top_broken) {
-            sc_add_callout(st, vp, vk->width, vk->height, tw, -10.0f, -95.0f, "2 Independent Lanes", THEME_CYAN, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, tw, -10.0f, -90.0f, "2 Independent Lanes", THEME_CYAN, call_op);
         } else {
-            sc_add_callout(st, vp, vk->width, vk->height, tw, -15.0f, -95.0f, "Lane 1 Breaks", THEME_CORAL, call_op);
-            sc_add_callout(st, vp, vk->width, vk->height, bw, -20.0f, 165.0f, "Lane 2 Keeps Shining!", THEME_GREEN, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, tw, -15.0f, -90.0f, "Lane 1 Breaks", THEME_CORAL, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, bw, -20.0f, 165.0f, "YES! Lane 2 Keeps Shining!", THEME_GREEN, call_op);
         }
     }
 
     // =======================================================================
-    // BEAT 11 (idx 10): SHORT CIRCUITS EXPLAINED (Red-Hot Shortcut + Sparks!)
+    // SC_SHORT_CIRCUIT: SHORT CIRCUITS EXPLAINED (Red-Hot Shortcut + Sparks!)
     // =======================================================================
-    else if (beat_idx == 10) {
+    else if (sid == SC_SHORT_CIRCUIT) {
         Mat4 gm = m4_trs(v3(-0.25f, 0.65f, 0.0f), v3(0.10f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(1, 1, 1));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
 
-        float drop = ease_out_cubic(clampf((lt - 1.8f) / 0.65f, 0.0f, 1.0f));
-        int is_short = (lt >= 2.45f);
-        float heat = smoothstepf(2.45f, 4.2f, lt);
+        float drop = ease_out_cubic(clampf((lt - 3.0f) / 0.70f, 0.0f, 1.0f));
+        int is_short = (lt >= 3.7f);
+        float heat = smoothstepf(3.7f, 5.5f, lt);
         float pulse = 0.8f + 0.2f * sinf(t * 14.0f);
-        float bheat = is_short ? fmaxf(0.0f, 1.0f - (lt - 2.45f) * 2.5f) : 0.95f;
+        float bheat = is_short ? fmaxf(0.0f, 1.0f - (lt - 3.7f) * 2.5f) : 0.95f;
 
         Mat4 batt_m = m4_mul(gm, m4_trs(v3(-1.75f, -0.35f, 0), v3(0, 0, 0), v3(0.92f, 0.92f, 0.92f)));
         Mat4 bulb_m = m4_mul(gm, m4_trs(v3( 1.55f, -0.55f, 0), v3(0, 0, 0), v3(0.92f, 0.92f, 0.92f)));
         sc_draw_battery(vk, sc, batt_m, 1.0f, t * (is_short ? 2.4f : 1.0f));
         sc_draw_bulb_opaque(vk, sc, bulb_m, bheat, t, 0);
 
-        if (lt > 1.75f) {
+        if (lt > 2.95f) {
             float sz = lerpf(3.5f, 0.02f, drop);
             PbrPush psh = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.22f, -0.01f, sz), v3(0, 0, 0), v3(0.11f, 4.02f, 0.11f))),
                                       v4(0.85f, 0.47f, 0.27f, 1.0f), v4(1.0f, 0.20f, 0.02f, heat * 5.2f * pulse), 0.25f, 0.85f, 0, 0);
@@ -556,16 +568,16 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         }
 
         if (is_short) {
-            float sop = smoothstepf(2.6f, 3.2f, lt) * fade_out;
+            float sop = smoothstepf(3.9f, 4.5f, lt) * fade_out;
             sc_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-0.22f, 0.2f, 0.1f)), 195.0f, -130.0f, "Shortcut → Wire Overheats!", THEME_CORAL, sop);
         }
     }
 
     // =======================================================================
-    // BEATS 12 & 13 (idx 11 & 12): DC (Flat Steady) vs AC (Oscillating Sine!)
+    // SC_DC & SC_AC: DC (Flat Steady) vs AC (Oscillating Sine!)
     // =======================================================================
-    else if (beat_idx == 11 || beat_idx == 12) {
-        int is_ac = (beat_idx == 12);
+    else if (sid == SC_DC || sid == SC_AC) {
+        int is_ac = (sid == SC_AC);
         Mat4 gm = m4_trs(v3(-0.24f, 0.42f, 0.0f), v3(0.09f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(1, 1, 1));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
 
@@ -640,9 +652,9 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
     }
 
     // =======================================================================
-    // BEAT 14 (idx 13): SPINNING MAGNET GENERATOR (7-Turn Helical Coil!)
+    // SC_GENERATOR: SPINNING MAGNET GENERATOR (7-Turn Helical Coil!)
     // =======================================================================
-    else if (beat_idx == 13) {
+    else if (sid == SC_GENERATOR) {
         Mat4 gm = m4_trs(v3(0.0f, 0.72f, 0.0f), v3(0.16f, lerpf(-0.28f, 0.24f, u), 0.0f), v3(1, 1, 1));
         float spin = lt * 2.6f;
 
@@ -693,9 +705,9 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
     }
 
     // =======================================================================
-    // BEAT 15 (idx 14): POWER GRID DIORAMA (Wind Turbine -> Pylon -> Home!)
+    // SC_POWER_GRID: POWER GRID DIORAMA (Wind Turbine -> Pylon -> Home!)
     // =======================================================================
-    else if (beat_idx == 14) {
+    else if (sid == SC_POWER_GRID) {
         Mat4 gm = m4_trs(v3(0.0f, 0.55f, 0.0f), v3(0.18f, lerpf(-0.24f, 0.22f, u), 0.0f), v3(1, 1, 1));
         sc_draw_floor_grid(vk, sc, gm, -1.55f);
 
@@ -755,7 +767,7 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
                                   v4(0.28f, 0.33f, 0.41f, 1.0f), v4(0, 0, 0, 0), 0.55f, 0.15f, 0, 0);
         vk_engine_draw_mesh(vk, sc->m_roof, &prf, 0);
 
-        float lit = smoothstepf(0.9f, 2.2f, lt);
+        float lit = smoothstepf(1.2f, 2.8f, lt);
         Vec3 wcol = lit > 0.2f ? v3(1.0f, 0.95f, 0.77f) : v3(0.20f, 0.25f, 0.33f);
         for (int s_i = -1; s_i <= 1; s_i += 2) {
             PbrPush pwn = sc_make_pbr(m4_mul(hm_m, m4_trs(v3(s_i * 0.28f, 0.58f, 0.58f), v3(0, 0, 0), v3(0.32f, 0.34f, 0.03f))),
@@ -788,9 +800,9 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
     }
 
     // =======================================================================
-    // BEAT 16 (idx 15): GRAND FINALE RECAP (Ambient Atom + V / A / Ω Cards!)
+    // SC_RECAP_4: CLEAN 4-KEY RECAP (Ambient Atom + V / A / Ω / W Cards — No footer!)
     // =======================================================================
-    else {
+    else if (sid == SC_RECAP_4) {
         Mat4 atom_m = m4_trs(v3(0.0f, 0.40f, -2.5f), v3(0.15f, lt * 0.22f, 0.0f), v3(1.32f, 1.32f, 1.32f));
         Mat4 nuc_m = m4_mul(atom_m, m4_rot_y(-lt * 0.30f));
 
@@ -818,7 +830,5 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         }
 
         st->summary_local_t = lt;
-        st->footer_text = "Thanks for watching · Rendered natively in C11 · Vulkan · Cairo";
-        st->footer_opacity = smoothstepf(3.6f, 4.4f, lt);
     }
 }

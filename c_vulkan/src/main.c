@@ -18,12 +18,13 @@ int main(int argc, char **argv) {
     const char *out_path = "../videos/how-electricity-works/output/how_electricity_works_vk.mp4";
     const char *keyframes_arg = NULL;
     const char *preview_dir = "preview_vk";
-    float duration = 120.0f;
+    float duration = 360.0f;
     int fps = 30;
     int width = 1080;
     int height = 1920;
     int msaa_num = 4;
-    int crf = 18;
+    int crf = 21;
+    int maxrate_kbps = 1850;
     int start_frame = 0;
     int end_frame = -1;
 
@@ -37,6 +38,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--height") == 0 && i + 1 < argc) height = atoi(argv[++i]);
         else if (strcmp(argv[i], "--msaa") == 0 && i + 1 < argc) msaa_num = atoi(argv[++i]);
         else if (strcmp(argv[i], "--crf") == 0 && i + 1 < argc) crf = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--maxrate") == 0 && i + 1 < argc) maxrate_kbps = atoi(argv[++i]);
         else if (strcmp(argv[i], "--start-frame") == 0 && i + 1 < argc) start_frame = atoi(argv[++i]);
         else if (strcmp(argv[i], "--end-frame") == 0 && i + 1 < argc) end_frame = atoi(argv[++i]);
     }
@@ -93,10 +95,17 @@ int main(int argc, char **argv) {
         size_t frame_bytes = (size_t)width * (size_t)height * 4;
 
         char ff_cmd[1024];
-        snprintf(ff_cmd, sizeof(ff_cmd),
-                 "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i pipe:0 "
-                 "-c:v libx264 -preset medium -crf %d -pix_fmt yuv420p -movflags +faststart '%s'",
-                 width, height, fps, crf, out_path);
+        if (maxrate_kbps > 0) {
+            snprintf(ff_cmd, sizeof(ff_cmd),
+                     "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i pipe:0 "
+                     "-c:v libx264 -preset medium -crf %d -maxrate %dk -bufsize %dk -pix_fmt yuv420p -movflags +faststart '%s'",
+                     width, height, fps, crf, maxrate_kbps, maxrate_kbps * 2, out_path);
+        } else {
+            snprintf(ff_cmd, sizeof(ff_cmd),
+                     "ffmpeg -y -loglevel error -f rawvideo -pix_fmt rgba -s %dx%d -r %d -i pipe:0 "
+                     "-c:v libx264 -preset medium -crf %d -pix_fmt yuv420p -movflags +faststart '%s'",
+                     width, height, fps, crf, out_path);
+        }
 
         FILE *ff = popen(ff_cmd, "w");
         if (!ff) {

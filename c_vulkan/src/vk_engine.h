@@ -6,7 +6,7 @@
 #include "math3d.h"
 #include "mesh.h"
 
-#define MAX_GPU_MESHES 128
+#define MAX_GPU_MESHES 256
 
 typedef struct {
     Mat4 viewProj;

@@ -456,23 +456,31 @@ int main(int argc, char **argv) {
 
         int bar_idx = (int)floor(t / sec_per_bar);
         int bar_in_phrase = bar_idx % 4;
-        // Switch smoothly between Section A (bright home) and Section B (exciting lift in Ch 3 & Ch 5!)
-        int use_section_b = ((t >= 37.5 && t < 60.0) || (t >= 82.5 && t < 110.0));
-        int chord_idx = (t >= duration - 7.5) ? 0 : (bar_in_phrase + (use_section_b ? 4 : 0));
+        double u_song = clampd(t / duration, 0.0, 1.0);
+        // Evolving 6-minute musical arc: alternating Section A (bright home) & Section B (exciting lift)!
+        int cycle_16bar = (bar_idx / 8) % 3;
+        int use_section_b = (cycle_16bar == 1 || (u_song > 0.78 && u_song < 0.96));
+        int chord_idx = (t >= duration - 11.0) ? 0 : (bar_in_phrase + (use_section_b ? 4 : 0));
 
-        // Energetic, chapter-synced arrangement dynamics!
+        // Energetic arrangement dynamics with breathing interludes so a 6-minute track stays fresh!
         double intro_in   = smoothstepd(0.0, 1.4, t);
         double outro_out  = 1.0 - smoothstepd(duration - 3.8, duration, t);
         double master_env = intro_in * outro_out;
 
-        // Soft drums enter quickly right at 4.5s (intro hook!) and drop out for Beat 16 recap (112.5s)
-        double drum_lvl  = smoothstepd(4.2, 5.5, t) * (1.0 - smoothstepd(111.5, 112.6, t));
-        double bass_lvl  = smoothstepd(2.0, 4.5, t) * (1.0 - smoothstepd(112.0, 114.5, t));
-        double arp_lvl   = smoothstepd(0.4, 2.0, t) * (1.0 - smoothstepd(115.0, 118.0, t));
-        // Catchy science melody appears in Ch 2 (15–36s), Ch 4 (60–82s), and Ch 5 (88–111s)!
-        double lead_lvl  = smoothstepd(15.0, 17.0, t) * (1.0 - smoothstepd(35.5, 37.5, t))
-                         + smoothstepd(60.0, 62.0, t) * (1.0 - smoothstepd(80.5, 82.5, t))
-                         + smoothstepd(88.0, 90.0, t) * (1.0 - smoothstepd(110.5, 112.5, t));
+        // Gentle 8-bar drum breath around 33% and 66% of the video so groove returns with fresh punch!
+        double breath1 = 1.0 - 0.88 * smoothstepd(duration * 0.31, duration * 0.32, t) * (1.0 - smoothstepd(duration * 0.35, duration * 0.36, t));
+        double breath2 = 1.0 - 0.88 * smoothstepd(duration * 0.64, duration * 0.65, t) * (1.0 - smoothstepd(duration * 0.68, duration * 0.69, t));
+        double breath  = breath1 * breath2;
+
+        // Soft drums enter quickly right at 4.5s and drop out cleanly for the final 11s recap
+        double drum_lvl  = smoothstepd(4.2, 5.5, t) * (1.0 - smoothstepd(duration - 11.8, duration - 10.8, t)) * breath;
+        double bass_lvl  = smoothstepd(2.0, 4.5, t) * (1.0 - smoothstepd(duration - 11.2, duration - 9.0, t)) * (0.45 + 0.55 * breath);
+        double arp_lvl   = smoothstepd(0.4, 2.0, t) * (1.0 - smoothstepd(duration - 5.5, duration - 2.0, t));
+
+        // Catchy uplifting science lead melody enters on alternating 8-bar phrases across the full 6 minutes!
+        double phrase_pos = fmod(t, 36.0);
+        double lead_cyc = smoothstepd(8.0, 10.0, phrase_pos) * (1.0 - smoothstepd(25.0, 27.5, phrase_pos));
+        double lead_lvl = lead_cyc * smoothstepd(12.0, 14.5, t) * (1.0 - smoothstepd(duration - 12.5, duration - 10.5, t));
         lead_lvl = clampd(lead_lvl, 0.0, 1.0);
 
         int step = (int)floor(t / sec_per_16th);
@@ -496,7 +504,7 @@ int main(int argc, char **argv) {
                 if (s16 % 2 == 0) {
                     double hvel = (s16 % 4 == 2) ? 0.14 : 0.085; // Offbeat accent for bounce!
                     drums_trigger_hat(&drums, hvel * drum_lvl, (s16 == 14) ? 0.055 : 0.024);
-                } else if (t > 30.0 && (s16 == 7 || s16 == 15)) {
+                } else if (t > 24.0 && (s16 == 7 || s16 == 15)) {
                     drums_trigger_hat(&drums, 0.055 * drum_lvl, 0.018);
                 }
             }
@@ -539,8 +547,8 @@ int main(int argc, char **argv) {
                 }
             }
 
-            // Final resolving sparkling Dmaj9 chord at Beat 16 recap (112.5s)!
-            if (fabs(t - 112.5) < sec_per_16th * 0.6) {
+            // Final resolving sparkling Dmaj9 chord at the 4-Essentials Recap!
+            if (fabs(t - (duration - 11.0)) < sec_per_16th * 0.6) {
                 trigger_voice(voices, 2, 62.0, 0.18, 4.2, -0.35);
                 trigger_voice(voices, 2, 66.0, 0.17, 4.5, -0.10);
                 trigger_voice(voices, 2, 69.0, 0.17, 4.8,  0.15);
