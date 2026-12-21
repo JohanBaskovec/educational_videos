@@ -5,5 +5,6 @@ tmp_frames/
 preview/
 c_vulkan/electricity_vk
 c_vulkan/music_gen
+c_vulkan/sfx_gen
 c_vulkan/shaders/*.spv
 c_vulkan/preview_vk/

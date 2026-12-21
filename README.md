@@ -5,9 +5,10 @@ Programmatic 3D educational animations rendered natively to YouTube-ready MP4 vi
 ## Featured Video
 
 ### How Electricity Works — Complete Beginner's Guide (2:00 · 9:16 Vertical)
-- **Native C/Vulkan 2-Minute MP4 (Primary):** [`videos/how-electricity-works/output/how_electricity_works_vk.mp4`](videos/how-electricity-works/output/how_electricity_works_vk.mp4)
-- **Specs:** `1080×1920` (9:16), `30 fps`, `120.0s` (3,600 frames), `4× MSAA`, H.264 (`yuv420p`, `faststart`) + 48 kHz Stereo AAC (`192 kbps`, `-14.3 LUFS`) synthesized natively in C11, `44.80 MB`
-- **Source:** [`c_vulkan/src/`](c_vulkan/src/) (`vk_engine.c`, `hud_cairo.c`, `scene.c`, `scenes_ch3_5.c`, `music_gen.c`) & [`c_vulkan/shaders/`](c_vulkan/shaders/)
+- **Native C/Vulkan 2-Minute MP4 (Primary — SFX-Only Preview):** [`videos/how-electricity-works/output/how_electricity_works_vk.mp4`](videos/how-electricity-works/output/how_electricity_works_vk.mp4)
+- **Standalone Upbeat Soundtrack Preview (C11):** [`videos/how-electricity-works/output/electricity_soundtrack_upbeat.mp3`](videos/how-electricity-works/output/electricity_soundtrack_upbeat.mp3)
+- **Specs:** `1080×1920` (9:16), `30 fps`, `120.0s` (3,600 frames), `4× MSAA`, H.264 (`yuv420p`, `faststart`) + 48 kHz Stereo AAC (`192 kbps`, `-18.4 LUFS`) procedural Foley/SFX synthesized natively in C11, `44.71 MB`
+- **Source:** [`c_vulkan/src/`](c_vulkan/src/) (`vk_engine.c`, `hud_cairo.c`, `scene.c`, `scenes_ch3_5.c`, `music_gen.c`, `sfx_gen.c`) & [`c_vulkan/shaders/`](c_vulkan/shaders/)
 
 #### Chapters & Beats (16 Scenes · 7.5s each)
 1. **Ch 1 · Atoms (`0:00 – 0:15`):** Copper Atom (nucleus & orbiting electrons) → Cutaway Copper Wire (free electrons drifting randomly)
@@ -34,9 +35,10 @@ make
 # Render full 2-minute 1080x1920 30fps 4x MSAA video
 ./electricity_vk --out /tmp/video_silent.mp4 --duration 120 --fps 30 --msaa 4
 
-# Synthesize 2-minute 48kHz stereo ambient soundtrack purely in C11 (~16s) & mux losslessly
+# Synthesize 2-minute 48kHz stereo frame-synced SFX (~7s) or upbeat music (~16s) purely in C11 & mux losslessly
+./sfx_gen --out /tmp/sfx.wav --duration 120
 ./music_gen --out /tmp/soundtrack.wav --duration 120
-ffmpeg -y -i /tmp/video_silent.mp4 -i /tmp/soundtrack.wav -c:v copy -c:a aac -b:a 192k -movflags +faststart ../videos/how-electricity-works/output/how_electricity_works_vk.mp4
+ffmpeg -y -i /tmp/video_silent.mp4 -i /tmp/sfx.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart ../videos/how-electricity-works/output/how_electricity_works_vk.mp4
 ```
 
 ## Benchmark (4-Core CPU-Only VM · 1080×1920)
