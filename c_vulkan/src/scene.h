@@ -130,10 +130,14 @@ typedef struct {
     Vec3 ext_tr_pri_pts[41];
     Vec3 ext_tr_sec_pts[85];
     int m_ext_motor_coil;       // Rectangular copper rotor coil
-    int m_ext_cap_wire_l;       // Capacitor circuit wires
-    int m_ext_cap_wire_r;
-    Vec3 ext_cap_charge_pts[10];
-    Vec3 ext_cap_disch_pts[10];
+    int m_ext_cap_top_l;        // Battery (+) -> Switch 1 -> Left (+) Plate
+    int m_ext_cap_bot_l;        // Battery (-) -> Bottom Bus -> Right (-) Plate
+    int m_ext_cap_top_r;        // Left (+) Plate -> Switch 2 -> LED Top
+    int m_ext_cap_bot_r;        // Right (-) Plate -> LED Bottom
+    Vec3 ext_cap_chg_top[5];
+    Vec3 ext_cap_chg_bot[5];
+    Vec3 ext_cap_dis_top[5];
+    Vec3 ext_cap_dis_bot[5];
 
     // Precomputed deterministic atom/wire particles
     Vec3 nucleons[22];
@@ -165,17 +169,20 @@ void sc_draw_floor_grid(VkEngine *vk, const ElectricityScene *sc, Mat4 parent, f
 void sc_add_callout(HudState *hud, Mat4 vp, int W, int H, Vec3 world_pos, float off_x, float off_y,
                     const char *label, CalloutTheme theme, float opacity);
 
-// Existing Ch 3-5 scenes (updated for SceneId + variable beat_dur + quiz countdowns)
+// Existing Ch 3-5 scenes (updated for SceneId + variable beat_dur + non-spoiler quizzes)
 int scenes_ch3_5_init(ElectricityScene *sc, VkEngine *vk);
 void scenes_ch3_5_prepass_light(ElectricityScene *sc, SceneId sid, float t, float lt, float beat_dur, Vec3 *out_light_pos, float *out_light_intensity);
 void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 vp, SceneId sid, float t, float lt, float beat_dur);
 
-// New 12 extended 3D scenes for 6-minute vertical deep-dive
+// New 12 extended 3D scenes
 int scenes_extended_init(ElectricityScene *sc, VkEngine *vk);
 void scenes_extended_prepass_light(ElectricityScene *sc, SceneId sid, float t, float lt, float beat_dur, Vec3 *out_light_pos, float *out_light_intensity);
 void scenes_extended_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 vp, SceneId sid, float t, float lt, float beat_dur);
 
+// 5-part Reels/TikTok episode helper: part 1..5 returns [start_sec, dur_sec]; part 0 returns full [0, 360]
+void scene_get_part_range(int part, float *out_start, float *out_dur);
+
 int scene_init(ElectricityScene *sc, VkEngine *vk);
-void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float t, float duration, uint8_t **out_rgba);
+void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float local_t, float part_start, float part_dur, uint8_t **out_rgba);
 
 #endif // SCENE_H

@@ -81,30 +81,30 @@ int scenes_ch3_5_init(ElectricityScene *sc, VkEngine *vk) {
     memcpy(sc->ser_loop, serlp, sizeof(serlp));
 
     // -----------------------------------------------------------------------
-    // Beat 10: Parallel Circuit (2 Cleanly Spaced Lanes)
+    // Beat 10: Parallel Circuit (2 Cleanly Spaced Lanes, zero spline overshoot!)
     // -----------------------------------------------------------------------
-    const Vec3 pl[4] = { {-2.02f,-1.32f,0}, {-2.02f,-2.02f,0}, {-0.32f,-2.02f,0}, {-0.32f,0.38f,0} };
-    const Vec3 pr[5] = { {2.35f,-1.98f,0}, {2.35f,2.15f,0}, {0.0f,2.22f,0}, {-2.02f,2.15f,0}, {-2.02f,0.92f,0} };
+    const Vec3 pl[5] = { {-2.02f,-1.32f,0}, {-2.02f,-1.98f,0}, {-0.32f,-1.98f,0}, {-0.32f,-0.80f,0}, {-0.32f,0.38f,0} };
+    const Vec3 pr[7] = { {2.35f,-1.98f,0}, {2.35f,-0.80f,0}, {2.35f,0.38f,0}, {2.35f,2.10f,0}, {0.20f,2.18f,0}, {-2.02f,2.10f,0}, {-2.02f,0.92f,0} };
     const Vec3 pt1[2] = { {-0.32f,0.38f,0}, {0.84f,0.38f,0} };
     const Vec3 pt2[2] = { {1.26f,0.38f,0}, {2.35f,0.38f,0} };
     const Vec3 pb1[2] = { {-0.32f,-1.98f,0}, {0.84f,-1.98f,0} };
     const Vec3 pb2[2] = { {1.26f,-1.98f,0}, {2.35f,-1.98f,0} };
-    mesh_gen_tube_spline(&m, pl, 4, 44, 0.11f, 12, 0);  sc->m_par_left  = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
-    mesh_gen_tube_spline(&m, pr, 5, 52, 0.11f, 12, 0);  sc->m_par_right = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    mesh_gen_tube_spline(&m, pl, 5, 52, 0.11f, 12, 0);  sc->m_par_left  = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    mesh_gen_tube_spline(&m, pr, 7, 68, 0.11f, 12, 0);  sc->m_par_right = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
     mesh_gen_tube_spline(&m, pt1, 2, 16, 0.10f, 12, 0); sc->m_par_t1    = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
     mesh_gen_tube_spline(&m, pt2, 2, 16, 0.10f, 12, 0); sc->m_par_t2    = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
     mesh_gen_tube_spline(&m, pb1, 2, 16, 0.10f, 12, 0); sc->m_par_b1    = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
     mesh_gen_tube_spline(&m, pb2, 2, 16, 0.10f, 12, 0); sc->m_par_b2    = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
 
     const Vec3 ptop[11] = {
-        {-2.02f,-1.35f,0}, {-2.02f,-2.02f,0}, {-0.32f,-2.02f,0}, {-0.32f,0.38f,0},
-        {0.85f,0.38f,0}, {1.05f,1.60f,0}, {1.25f,0.38f,0}, {2.35f,0.38f,0},
-        {2.35f,2.15f,0}, {-2.02f,2.15f,0}, {-2.02f,0.92f,0},
+        {-2.02f,-1.35f,0}, {-2.02f,-1.98f,0}, {-0.32f,-1.98f,0}, {-0.32f,0.38f,0},
+        {0.84f,0.38f,0}, {1.05f,1.42f,0}, {1.26f,0.38f,0}, {2.35f,0.38f,0},
+        {2.35f,2.10f,0}, {-2.02f,2.10f,0}, {-2.02f,0.92f,0},
     };
     const Vec3 pbot[10] = {
-        {-2.02f,-1.35f,0}, {-2.02f,-2.02f,0}, {-0.32f,-1.98f,0}, {0.85f,-1.98f,0},
-        {1.05f,-0.75f,0}, {1.25f,-1.98f,0}, {2.35f,-1.98f,0}, {2.35f,2.15f,0},
-        {-2.02f,2.15f,0}, {-2.02f,0.92f,0},
+        {-2.02f,-1.35f,0}, {-2.02f,-1.98f,0}, {-0.32f,-1.98f,0}, {0.84f,-1.98f,0},
+        {1.05f,-0.92f,0}, {1.26f,-1.98f,0}, {2.35f,-1.98f,0}, {2.35f,2.10f,0},
+        {-2.02f,2.10f,0}, {-2.02f,0.92f,0},
     };
     memcpy(sc->par_loop_top, ptop, sizeof(ptop));
     memcpy(sc->par_loop_bot, pbot, sizeof(pbot));
@@ -407,20 +407,25 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
     }
 
     // =======================================================================
-    // SC_SERIES_QUIZ: SERIES CIRCUIT + 3-SECOND "PREDICT!" COUNTDOWN!
+    // SC_SERIES_QUIZ: SERIES CIRCUIT + 3-SECOND NON-SPOILER "PREDICT!" QUIZ!
     // =======================================================================
     else if (sid == SC_SERIES_QUIZ) {
-        Mat4 gm = m4_trs(v3(-0.22f, 0.45f, 0.0f), v3(0.10f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(0.95f, 0.95f, 0.95f));
+        Mat4 gm = m4_trs(v3(-0.22f, 0.65f, 0.0f), v3(0.10f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(0.92f, 0.92f, 0.92f));
         sc_draw_floor_grid(vk, sc, gm, -2.35f);
 
-        // 3-second Predict countdown from 3.2s to 6.2s before Bulb 1 snaps!
-        if (lt >= 3.2f && lt < 6.2f) {
-            st->quiz_secs = 6.2f - lt;
-            st->quiz_prompt = "PREDICT: If Bulb 1 breaks, what happens to Bulb 2?";
-            st->quiz_opacity = smoothstepf(3.2f, 3.55f, lt) * (1.0f - smoothstepf(5.95f, 6.2f, lt));
+        int broken = (lt >= 6.2f);
+        // Non-spoiler caption during countdown; punchy reveal after Bulb 1 snaps!
+        if (!broken) {
+            st->caption_markup = "Both bulbs share <b>one single loop</b>. Watch Bulb 1 carefully — what happens to Bulb 2 when it breaks?";
+            if (lt >= 3.2f) {
+                st->quiz_secs = 6.2f - lt;
+                st->quiz_prompt = "PREDICT: If Bulb 1 breaks, what happens to Bulb 2?";
+                st->quiz_opacity = smoothstepf(3.2f, 3.55f, lt) * (1.0f - smoothstepf(5.95f, 6.2f, lt));
+            }
+        } else {
+            st->caption_markup = "<span foreground=\"#fb7185\"><b>BOTH go out!</b></span> In a Series circuit, one open gap cuts off the entire shared loop.";
         }
 
-        int broken = (lt >= 6.2f);
         float alive = broken ? 0.0f : 1.0f;
         float bflash = broken ? fmaxf(0.0f, 1.0f - (lt - 6.2f) / 0.65f) : 0.0f;
 
@@ -451,24 +456,29 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
             sc_add_callout(st, vp, vk->width, vk->height, b1w, -15.0f, -90.0f, "Shared Single Path", THEME_CYAN, call_op);
         } else {
             sc_add_callout(st, vp, vk->width, vk->height, b1w, -25.0f, -95.0f, "Bulb 1 Breaks!", THEME_CORAL, call_op);
-            sc_add_callout(st, vp, vk->width, vk->height, b2w, -120.0f, 165.0f, "Bulb 2 Goes Out Too!", THEME_CORAL, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, b2w, -120.0f, 135.0f, "Bulb 2 Goes Out Too!", THEME_CORAL, call_op);
         }
     }
 
     // =======================================================================
-    // SC_PARALLEL_QUIZ: PARALLEL CIRCUIT + 3-SECOND "PREDICT!" COUNTDOWN!
+    // SC_PARALLEL_QUIZ: PARALLEL CIRCUIT + 3-SECOND NON-SPOILER "PREDICT!" QUIZ!
     // =======================================================================
     else if (sid == SC_PARALLEL_QUIZ) {
-        Mat4 gm = m4_trs(v3(-0.22f, 0.40f, 0.0f), v3(0.08f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(0.95f, 0.95f, 0.95f));
+        Mat4 gm = m4_trs(v3(-0.22f, 0.62f, 0.0f), v3(0.08f, lerpf(-0.14f, 0.14f, u), 0.0f), v3(0.90f, 0.90f, 0.90f));
         sc_draw_floor_grid(vk, sc, gm, -2.35f);
 
-        if (lt >= 3.2f && lt < 6.2f) {
-            st->quiz_secs = 6.2f - lt;
-            st->quiz_prompt = "PREDICT: If Top Bulb breaks, does Bottom stay lit?";
-            st->quiz_opacity = smoothstepf(3.2f, 3.55f, lt) * (1.0f - smoothstepf(5.95f, 6.2f, lt));
+        int top_broken = (lt >= 6.2f);
+        if (!top_broken) {
+            st->caption_markup = "Each bulb gets its own <b>separate lane</b>. Watch the Top Bulb — will the Bottom Bulb survive if it breaks?";
+            if (lt >= 3.2f) {
+                st->quiz_secs = 6.2f - lt;
+                st->quiz_prompt = "PREDICT: If Top Bulb breaks, does Bottom stay lit?";
+                st->quiz_opacity = smoothstepf(3.2f, 3.55f, lt) * (1.0f - smoothstepf(5.95f, 6.2f, lt));
+            }
+        } else {
+            st->caption_markup = "<span foreground=\"#4ade80\"><b>YES — it stays bright!</b></span> In a Parallel circuit, each lane has its own unbroken path.";
         }
 
-        int top_broken = (lt >= 6.2f);
         float bflash = top_broken ? fmaxf(0.0f, 1.0f - (lt - 6.2f) / 0.65f) : 0.0f;
 
         Mat4 batt_m = m4_mul(gm, m4_trs(v3(-2.02f, -0.25f, 0), v3(0, 0, 0), v3(0.85f, 0.85f, 0.85f)));
@@ -478,16 +488,23 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
         sc_draw_bulb_opaque(vk, sc, bt_m, top_broken ? 0.0f : 1.0f, t, top_broken);
         sc_draw_bulb_opaque(vk, sc, bb_m, 1.05f, t, 0);
 
+        // Piecewise-linear evaluation along sharp rectangular rails so ZERO electrons drift outside corners!
         float d_top = fmodf(fminf(lt, 6.2f) * 0.125f, 1.0f);
         float d_bot = fmodf(lt * 0.13f, 1.0f);
         for (int i = 0; i < 16; i++) {
-            Vec3 p = catmull_rom_eval(sc->par_loop_top, 11, fmodf((float)i / 16.0f + d_top, 1.0f), 1);
+            float uu = fmodf((float)i / 16.0f + d_top, 1.0f) * 10.0f;
+            int s0 = (int)floorf(uu); if (s0 >= 10) s0 = 9;
+            float frac = uu - (float)s0;
+            Vec3 p = v3_lerp(sc->par_loop_top[s0], sc->par_loop_top[s0 + 1], frac);
             if (p.x < -1.70f && p.y > -1.25f && p.y < 0.85f) continue;
             if (top_broken && !(p.x > -0.25f && p.x < 2.25f && p.y > -0.1f)) continue;
             sc_draw_electron(vk, sc, gm, p, 0.78f, top_broken ? 0.65f : 0.95f);
         }
         for (int i = 0; i < 18; i++) {
-            Vec3 p = catmull_rom_eval(sc->par_loop_bot, 10, fmodf((float)i / 18.0f + d_bot, 1.0f), 1);
+            float uu = fmodf((float)i / 18.0f + d_bot, 1.0f) * 9.0f;
+            int s0 = (int)floorf(uu); if (s0 >= 9) s0 = 8;
+            float frac = uu - (float)s0;
+            Vec3 p = v3_lerp(sc->par_loop_bot[s0], sc->par_loop_bot[s0 + 1], frac);
             if (p.x < -1.70f && p.y > -1.25f && p.y < 0.85f) continue;
             sc_draw_electron(vk, sc, gm, p, 0.82f, 1.0f);
         }
@@ -508,7 +525,7 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
             sc_add_callout(st, vp, vk->width, vk->height, tw, -10.0f, -90.0f, "2 Independent Lanes", THEME_CYAN, call_op);
         } else {
             sc_add_callout(st, vp, vk->width, vk->height, tw, -15.0f, -90.0f, "Lane 1 Breaks", THEME_CORAL, call_op);
-            sc_add_callout(st, vp, vk->width, vk->height, bw, -20.0f, 165.0f, "YES! Lane 2 Keeps Shining!", THEME_GREEN, call_op);
+            sc_add_callout(st, vp, vk->width, vk->height, bw, -20.0f, 125.0f, "YES! Lane 2 Keeps Shining!", THEME_GREEN, call_op);
         }
     }
 
@@ -735,15 +752,38 @@ void scenes_ch3_5_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 
             vk_engine_draw_mesh(vk, sc->m_box, &pbl, 0);
         }
 
-        // 2) Center-Left: Steel High-Voltage Pylon (-0.65)
+        // 2) Center-Left: Genuine 3D Steel Lattice Truss Pylon (-0.65)
         Mat4 pyl_m = m4_mul(gm, m4_translate(v3(-0.65f, -1.32f, 0)));
-        PbrPush pstl = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, 1.28f, 0), v3(0, PI_F * 0.25f, 0), v3(1, 1, 1))),
-                                   v4(0.40f, 0.46f, 0.55f, 1.0f), v4(0, 0, 0, 0), 0.35f, 0.78f, 0, 0);
-        vk_engine_draw_mesh(vk, sc->m_pylon, &pstl, 0);
-        PbrPush pa1 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, 2.15f, 0), v3(0, 0, 0), v3(1.15f, 0.08f, 0.10f))),
-                                  v4(0.40f, 0.46f, 0.55f, 1.0f), v4(0, 0, 0, 0), 0.35f, 0.78f, 0, 0);
-        PbrPush pa2 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, 1.65f, 0), v3(0, 0, 0), v3(0.85f, 0.08f, 0.10f))),
-                                  v4(0.40f, 0.46f, 0.55f, 1.0f), v4(0, 0, 0, 0), 0.35f, 0.78f, 0, 0);
+        // 4 sloped corner steel legs converging from base (±0.34) to top (±0.10)
+        for (int lx = -1; lx <= 1; lx += 2) {
+            for (int lz = -1; lz <= 1; lz += 2) {
+                Mat4 leg = m4_mul(pyl_m, m4_trs(v3(lx * 0.22f, 1.28f, lz * 0.22f),
+                                                v3(-lz * 0.095f, 0, lx * 0.095f), v3(0.045f, 2.60f, 0.045f)));
+                PbrPush plg = sc_make_pbr(leg, v4(0.50f, 0.56f, 0.66f, 1.0f), v4(0, 0, 0, 0), 0.30f, 0.82f, 0, 0);
+                vk_engine_draw_mesh(vk, sc->m_box, &plg, 0);
+            }
+        }
+        // Horizontal truss levels + diagonal X-bracing struts!
+        for (int lv = 0; lv < 4; lv++) {
+            float y = 0.42f + lv * 0.54f;
+            float w = lerpf(0.62f, 0.26f, (float)lv / 3.0f);
+            PbrPush hb1 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, y,  w * 0.45f), v3(0, 0, 0), v3(w, 0.038f, 0.038f))),
+                                      v4(0.46f, 0.52f, 0.62f, 1.0f), v4(0, 0, 0, 0), 0.32f, 0.80f, 0, 0);
+            PbrPush hb2 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, y, -w * 0.45f), v3(0, 0, 0), v3(w, 0.038f, 0.038f))),
+                                      v4(0.46f, 0.52f, 0.62f, 1.0f), v4(0, 0, 0, 0), 0.32f, 0.80f, 0, 0);
+            PbrPush xb1 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, y - 0.24f, w * 0.45f), v3(0, 0,  0.72f), v3(w * 1.12f, 0.030f, 0.030f))),
+                                      v4(0.42f, 0.48f, 0.58f, 1.0f), v4(0, 0, 0, 0), 0.35f, 0.80f, 0, 0);
+            PbrPush xb2 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, y - 0.24f, w * 0.45f), v3(0, 0, -0.72f), v3(w * 1.12f, 0.030f, 0.030f))),
+                                      v4(0.42f, 0.48f, 0.58f, 1.0f), v4(0, 0, 0, 0), 0.35f, 0.80f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_box, &hb1, 0);
+            vk_engine_draw_mesh(vk, sc->m_box, &hb2, 0);
+            vk_engine_draw_mesh(vk, sc->m_box, &xb1, 0);
+            vk_engine_draw_mesh(vk, sc->m_box, &xb2, 0);
+        }
+        PbrPush pa1 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, 2.15f, 0), v3(0, 0, 0), v3(1.15f, 0.075f, 0.09f))),
+                                  v4(0.50f, 0.56f, 0.66f, 1.0f), v4(0, 0, 0, 0), 0.30f, 0.82f, 0, 0);
+        PbrPush pa2 = sc_make_pbr(m4_mul(pyl_m, m4_trs(v3(0, 1.65f, 0), v3(0, 0, 0), v3(0.85f, 0.075f, 0.09f))),
+                                  v4(0.50f, 0.56f, 0.66f, 1.0f), v4(0, 0, 0, 0), 0.30f, 0.82f, 0, 0);
         vk_engine_draw_mesh(vk, sc->m_box, &pa1, 0);
         vk_engine_draw_mesh(vk, sc->m_box, &pa2, 0);
 

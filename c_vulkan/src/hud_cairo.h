@@ -37,6 +37,7 @@ typedef struct {
 
 typedef struct {
     float progress; // 0..1
+    float transition_dim; // 0..1 smooth dark veil across beat cuts
     const char *headline_markup;
     const char *caption_markup;
     const char *sub_pill_text;

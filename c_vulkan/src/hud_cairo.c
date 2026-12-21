@@ -107,6 +107,13 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
     cairo_paint(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 
+    // Smooth cinematic beat-to-beat dip veil (eliminates jarring hard 3D cuts!)
+    if (st->transition_dim > 0.005f) {
+        cairo_set_source_rgba(cr, 0.012, 0.020, 0.042, clampf(st->transition_dim, 0.0f, 1.0f));
+        cairo_rectangle(cr, 0, 0, W, H);
+        cairo_fill(cr);
+    }
+
     // -----------------------------------------------------------------------
     // 1. SLEEK TOP PROGRESS BAR (No chapter badge!)
     // -----------------------------------------------------------------------
@@ -438,40 +445,41 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
     }
 
     // -----------------------------------------------------------------------
-    // 4. LOWER-SAFE CAPTION CARD + SUB-PILL (Instagram/TikTok Safe Zone!)
+    // 4. LOWER-SAFE CAPTION CARD + SUB-PILL (True Instagram Reels / TikTok Safe Zone!)
+    //    Keeps caption + sub-pill completely above bottom y = 1525 UI chrome
     // -----------------------------------------------------------------------
-    double card_bottom = H - 360.0;
+    double card_bottom = H - 465.0; // 1455px -> sub-pill sits ~1472..1522px!
     if (st->cap_opacity > 0.01f && st->caption_markup) {
         PangoLayout *cap_lay = pango_cairo_create_layout(cr);
-        PangoFontDescription *cap_desc = pango_font_description_from_string("Inter Medium 28");
+        PangoFontDescription *cap_desc = pango_font_description_from_string("Inter Medium 27");
         pango_layout_set_font_description(cap_lay, cap_desc);
         pango_layout_set_alignment(cap_lay, PANGO_ALIGN_CENTER);
-        pango_layout_set_width(cap_lay, (int)(824.0 * PANGO_SCALE));
+        pango_layout_set_width(cap_lay, (int)(800.0 * PANGO_SCALE));
         pango_layout_set_wrap(cap_lay, PANGO_WRAP_WORD_CHAR);
-        pango_layout_set_line_spacing(cap_lay, 1.28f);
+        pango_layout_set_line_spacing(cap_lay, 1.24f);
         pango_layout_set_markup(cap_lay, st->caption_markup, -1);
 
         int tw, th;
         pango_layout_get_pixel_size(cap_lay, &tw, &th);
-        double card_w = 904.0;
-        double card_h = th + 60.0;
+        double card_w = 876.0;
+        double card_h = th + 52.0;
         double card_x = (W - card_w) * 0.5;
         double card_y = card_bottom - card_h + st->cap_slide_y;
 
         // Subtle shadow
-        rounded_rect_path(cr, card_x, card_y + 10.0, card_w, card_h, 30.0);
+        rounded_rect_path(cr, card_x, card_y + 10.0, card_w, card_h, 28.0);
         cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.42 * st->cap_opacity);
         cairo_fill(cr);
 
         // Dark frosted card
-        rounded_rect_path(cr, card_x, card_y, card_w, card_h, 30.0);
-        cairo_set_source_rgba(cr, 0.035, 0.059, 0.114, 0.86 * st->cap_opacity);
+        rounded_rect_path(cr, card_x, card_y, card_w, card_h, 28.0);
+        cairo_set_source_rgba(cr, 0.035, 0.059, 0.114, 0.88 * st->cap_opacity);
         cairo_fill_preserve(cr);
         cairo_set_line_width(cr, 1.6);
-        cairo_set_source_rgba(cr, 0.580, 0.639, 0.722, 0.26 * st->cap_opacity);
+        cairo_set_source_rgba(cr, 0.580, 0.639, 0.722, 0.28 * st->cap_opacity);
         cairo_stroke(cr);
 
-        cairo_move_to(cr, card_x + 40.0, card_y + 30.0);
+        cairo_move_to(cr, card_x + 38.0, card_y + 26.0);
         cairo_set_source_rgba(cr, 0.886, 0.910, 0.941, st->cap_opacity);
         pango_cairo_show_layout(cr, cap_lay);
 
@@ -481,16 +489,16 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
 
     if (st->sub_opacity > 0.01f && st->sub_pill_text) {
         PangoLayout *sl = pango_cairo_create_layout(cr);
-        PangoFontDescription *sd = pango_font_description_from_string("Inter Bold 20");
+        PangoFontDescription *sd = pango_font_description_from_string("Inter Bold 19");
         pango_layout_set_font_description(sl, sd);
         pango_layout_set_text(sl, st->sub_pill_text, -1);
         int sw, sh;
         pango_layout_get_pixel_size(sl, &sw, &sh);
 
-        double pw = sw + 58.0;
-        double ph = sh + 26.0;
+        double pw = sw + 52.0;
+        double ph = sh + 22.0;
         double px = (W - pw) * 0.5;
-        double py = card_bottom + 20.0 + st->sub_slide_y;
+        double py = card_bottom + 16.0 + st->sub_slide_y;
 
         rounded_rect_path(cr, px, py, pw, ph, ph * 0.5);
         cairo_set_source_rgba(cr, 0.059, 0.090, 0.165, 0.92 * st->sub_opacity);

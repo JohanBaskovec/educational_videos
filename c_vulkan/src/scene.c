@@ -178,8 +178,8 @@ void sc_add_callout(HudState *hud, Mat4 vp, int W, int H, Vec3 world_pos, float 
     HudCallout *c = &hud->callouts[hud->callout_count++];
     c->anchor_x = ax;
     c->anchor_y = ay;
-    c->label_x = clampf(ax + off_x, 235.0f, (float)W - 235.0f);
-    c->label_y = clampf(ay + off_y, 405.0f, 1255.0f);
+    c->label_x = clampf(ax + off_x, 235.0f, (float)W - 265.0f);
+    c->label_y = clampf(ay + off_y, 380.0f, 1180.0f);
     c->label = label;
     c->theme = theme;
     c->opacity = opacity;
@@ -558,17 +558,47 @@ static const BeatSpec BEATS[SC_COUNT] = {
 };
 
 // ---------------------------------------------------------------------------
-// Master 28-Beat Render Entry Point (360.0s = 6:00 Vertical)
+// 5-Part Instagram Reels / TikTok Episode Partition (65s - 79s per episode!)
+//   Part 1 (0..5):   73s  Atoms, Free Electrons, Instant Push, Inside Battery, Voltage & Bulb
+//   Part 2 (6..11):  77s  Flow Direction, 1.5V vs 3V, Resistance, Ohm's Law, Watts, Conductors
+//   Part 3 (12..16): 66s  Switch, Series Quiz, Parallel Quiz, Short Circuit, Fuse
+//   Part 4 (17..21): 65s  Capacitor, Diode, DC, AC, Phone Charger
+//   Part 5 (22..27): 79s  Generator, Electric Motor, Transformer, Power Grid, Birds, 4-Key Recap
 // ---------------------------------------------------------------------------
-void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float t, float duration, uint8_t **out_rgba) {
-    float scale_t = (duration > 1.0f) ? (duration / 360.0f) : 1.0f;
+void scene_get_part_range(int part, float *out_start, float *out_dur) {
+    static const int part_bounds[5][2] = {
+        {  0,  5 }, // Part 1: 73s
+        {  6, 11 }, // Part 2: 77s
+        { 12, 16 }, // Part 3: 66s
+        { 17, 21 }, // Part 4: 65s
+        { 22, 27 }, // Part 5: 79s
+    };
+    if (part < 1 || part > 5) {
+        *out_start = 0.0f;
+        *out_dur = 360.0f;
+        return;
+    }
+    int b0 = part_bounds[part - 1][0];
+    int b1 = part_bounds[part - 1][1];
+    float s = 0.0f, d = 0.0f;
+    for (int i = 0; i < b0; i++) s += BEATS[i].dur;
+    for (int i = b0; i <= b1; i++) d += BEATS[i].dur;
+    *out_start = s;
+    *out_dur = d;
+}
+
+// ---------------------------------------------------------------------------
+// Master 28-Beat Render Entry Point (supports full 360s OR individual Parts 1..5)
+// ---------------------------------------------------------------------------
+void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float local_t, float part_start, float part_dur, uint8_t **out_rgba) {
+    float t = part_start + local_t;
     float accum = 0.0f;
     int beat_idx = SC_COUNT - 1;
     float beat_start = 0.0f;
-    float beat_dur = BEATS[SC_COUNT - 1].dur * scale_t;
+    float beat_dur = BEATS[SC_COUNT - 1].dur;
 
     for (int i = 0; i < SC_COUNT; i++) {
-        float d = BEATS[i].dur * scale_t;
+        float d = BEATS[i].dur;
         if (t < accum + d || i == SC_COUNT - 1) {
             beat_idx = i;
             beat_start = accum;
@@ -597,11 +627,11 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
             break;
         case SC_MARBLE_INSTANT:
             cam_pos = v3(lerpf(-0.35f, 0.35f, u), 0.72f, lerpf(15.8f, 14.8f, u));
-            cam_look = v3(0.10f, 0.25f, 0.0f);
+            cam_look = v3(0.10f, 0.35f, 0.0f);
             break;
         case SC_INSIDE_BATTERY:
-            cam_pos = v3(lerpf(-0.45f, 0.45f, u), 0.75f, lerpf(13.8f, 12.6f, u));
-            cam_look = v3(0.10f, 0.22f, 0.0f);
+            cam_pos = v3(lerpf(-0.45f, 0.45f, u), 0.78f, lerpf(14.4f, 13.4f, u));
+            cam_look = v3(0.10f, 0.32f, 0.0f);
             break;
         case SC_HERO_VOLTAGE:
             cam_pos = v3(lerpf(-0.20f, 0.15f, u), lerpf(1.15f, 0.95f, u), lerpf(14.8f, 13.8f, u));
@@ -612,82 +642,83 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
             cam_look = v3(lerpf(0.0f, 0.48f, u), lerpf(0.22f, 0.35f, u), 0.0f);
             break;
         case SC_CONV_VS_ELECTRON:
-            cam_pos = v3(lerpf(-0.25f, 0.25f, u), 0.95f, lerpf(14.6f, 13.6f, u));
-            cam_look = v3(0.0f, 0.22f, 0.0f);
+            cam_pos = v3(lerpf(-0.25f, 0.25f, u), 0.95f, lerpf(14.8f, 13.8f, u));
+            cam_look = v3(0.0f, 0.30f, 0.0f);
             break;
         case SC_VOLTAGE_COMPARE:
-            cam_pos = v3(0.0f, 0.65f, 14.8f);
-            cam_look = v3(0.0f, 0.18f, 0.0f);
+            cam_pos = v3(0.0f, 0.65f, 15.2f);
+            cam_look = v3(0.0f, 0.28f, 0.0f);
             break;
         case SC_RESISTOR:
             cam_pos = v3(lerpf(-0.4f, 0.4f, u), 0.75f, lerpf(11.8f, 10.6f, u));
             cam_look = v3(0.0f, 0.25f, 0.0f);
             break;
         case SC_OHMS_LAW:
-            cam_pos = v3(0.0f, 0.75f, 15.2f);
-            cam_look = v3(-0.10f, 0.15f, 0.0f);
+            cam_pos = v3(0.0f, 0.78f, 15.8f);
+            cam_look = v3(-0.10f, 0.25f, 0.0f);
             break;
         case SC_WATTS_POWER:
-            cam_pos = v3(0.0f, 0.50f, 14.6f);
-            cam_look = v3(0.0f, 0.15f, 0.0f);
+            cam_pos = v3(0.0f, 0.50f, 15.2f);
+            cam_look = v3(0.0f, 0.22f, 0.0f);
             break;
         case SC_COND_INSUL:
-            cam_pos = v3(0.0f, 0.65f, 13.6f);
-            cam_look = v3(0.0f, 0.20f, 0.0f);
+            cam_pos = v3(0.0f, 0.65f, 14.0f);
+            cam_look = v3(0.0f, 0.25f, 0.0f);
             break;
         case SC_SWITCH:
         case SC_FUSE:
-            cam_pos = v3(0.0f, 1.05f, 14.2f);
-            cam_look = v3(0.0f, 0.22f, 0.0f);
+            cam_pos = v3(0.0f, 1.05f, 14.6f);
+            cam_look = v3(0.0f, 0.28f, 0.0f);
             break;
         case SC_SERIES_QUIZ:
-            cam_pos = v3(0.0f, 0.95f, 15.0f);
-            cam_look = v3(0.05f, 0.22f, 0.0f);
+            cam_pos = v3(0.0f, 0.95f, 15.4f);
+            cam_look = v3(0.05f, 0.28f, 0.0f);
             break;
         case SC_PARALLEL_QUIZ:
-            cam_pos = v3(0.0f, 0.95f, 15.2f);
-            cam_look = v3(0.05f, 0.22f, 0.0f);
+            cam_pos = v3(0.0f, 0.95f, 15.6f);
+            cam_look = v3(0.05f, 0.28f, 0.0f);
             break;
         case SC_SHORT_CIRCUIT:
-            cam_pos = v3(0.0f, 1.0f, 14.2f);
-            cam_look = v3(0.0f, 0.22f, 0.0f);
+            cam_pos = v3(0.0f, 1.0f, 14.6f);
+            cam_look = v3(0.0f, 0.26f, 0.0f);
             break;
         case SC_CAPACITOR:
-            cam_pos = v3(lerpf(-0.35f, 0.35f, u), 0.85f, lerpf(14.8f, 13.8f, u));
-            cam_look = v3(0.0f, 0.22f, 0.0f);
+            cam_pos = v3(lerpf(-0.35f, 0.35f, u), 0.88f, lerpf(15.2f, 14.2f, u));
+            cam_look = v3(0.0f, 0.30f, 0.0f);
             break;
         case SC_DIODE:
-            cam_pos = v3(lerpf(-0.35f, 0.35f, u), 0.82f, lerpf(15.2f, 14.2f, u));
-            cam_look = v3(0.05f, 0.22f, 0.0f);
+            cam_pos = v3(lerpf(-0.30f, 0.30f, u), 0.85f, lerpf(16.0f, 15.0f, u));
+            cam_look = v3(-0.05f, 0.32f, 0.0f);
             break;
         case SC_DC:
         case SC_AC:
-            cam_pos = v3(0.0f, 1.05f, 15.0f);
+            cam_pos = v3(0.0f, 1.05f, 15.4f);
             cam_look = v3(0.05f, 0.35f, 0.0f);
             break;
         case SC_PHONE_CHARGER:
-            cam_pos = v3(lerpf(-0.25f, 0.25f, u), 0.55f, lerpf(14.6f, 13.8f, u));
-            cam_look = v3(0.0f, 0.12f, 0.0f);
-            break;
-        case SC_GENERATOR:
-            cam_pos = v3(lerpf(-0.4f, 0.4f, u), 0.78f, lerpf(15.8f, 14.6f, u));
-            cam_look = v3(0.0f, -0.15f, 0.0f);
-            break;
-        case SC_MOTOR:
-            cam_pos = v3(lerpf(-0.45f, 0.45f, u), 0.95f, lerpf(13.8f, 12.6f, u));
-            cam_look = v3(0.0f, 0.25f, 0.0f);
-            break;
-        case SC_TRANSFORMER:
-            cam_pos = v3(lerpf(-0.40f, 0.40f, u), 0.85f, lerpf(14.2f, 13.0f, u));
+            cam_pos = v3(lerpf(-0.25f, 0.25f, u), 0.65f, lerpf(15.2f, 14.4f, u));
             cam_look = v3(0.0f, 0.22f, 0.0f);
             break;
+        case SC_GENERATOR:
+            cam_pos = v3(lerpf(-0.4f, 0.4f, u), 0.78f, lerpf(16.2f, 15.0f, u));
+            cam_look = v3(0.0f, -0.10f, 0.0f);
+            break;
+        case SC_MOTOR:
+            cam_pos = v3(lerpf(-0.45f, 0.45f, u), 0.95f, lerpf(14.4f, 13.4f, u));
+            cam_look = v3(0.0f, 0.32f, 0.0f);
+            break;
+        case SC_TRANSFORMER:
+            cam_pos = v3(lerpf(-0.40f, 0.40f, u), 0.85f, lerpf(14.6f, 13.6f, u));
+            cam_look = v3(0.0f, 0.30f, 0.0f);
+            break;
         case SC_POWER_GRID:
-            cam_pos = v3(lerpf(-0.4f, 0.4f, u), 1.35f, lerpf(18.2f, 16.8f, u));
-            cam_look = v3(0.0f, 0.05f, 0.0f);
+            // Pulled slightly wider so full left wind-turbine blade stays 100% inside frame!
+            cam_pos = v3(lerpf(-0.35f, 0.35f, u), 1.45f, lerpf(21.4f, 20.0f, u));
+            cam_look = v3(0.0f, 0.15f, 0.0f);
             break;
         case SC_BIRD_SAFETY:
-            cam_pos = v3(lerpf(-0.30f, 0.30f, u), 0.65f, lerpf(13.8f, 12.8f, u));
-            cam_look = v3(0.0f, 0.15f, 0.0f);
+            cam_pos = v3(lerpf(-0.30f, 0.30f, u), 0.70f, lerpf(14.4f, 13.4f, u));
+            cam_look = v3(0.0f, 0.25f, 0.0f);
             break;
         case SC_RECAP_4:
         default:
@@ -709,8 +740,8 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
     float hero_lc = 0.0f;
 
     if (sid == SC_HERO_VOLTAGE || sid == SC_HERO_BULB) {
-        float d_v = BEATS[SC_HERO_VOLTAGE].dur * scale_t;
-        float d_b = BEATS[SC_HERO_BULB].dur * scale_t;
+        float d_v = BEATS[SC_HERO_VOLTAGE].dur;
+        float d_b = BEATS[SC_HERO_BULB].dur;
         hero_lc = (sid == SC_HERO_VOLTAGE) ? lt : (d_v + lt);
         float cs = lerpf(0.78f, 0.96f, ease_out_cubic(clampf(hero_lc / 0.95f, 0.0f, 1.0f)));
         float yaw = lerpf(-0.18f, 0.14f, ease_in_out_cubic(clampf(hero_lc / (d_v + d_b), 0.0f, 1.0f)));
@@ -739,11 +770,18 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
     };
     vk_engine_begin_frame(vk, &ubo);
 
-    // 3. Populate Clean Vertical HUD Copy & Timing (NO chapter badge, NO end footer!)
+    // 3. Populate Clean Vertical HUD Copy & Smooth Transitions (NO chapter badge, NO end footer!)
     HudState st;
     memset(&st, 0, sizeof(st));
     st.summary_local_t = -1.0f;
-    st.progress = clampf(t / duration, 0.0f, 1.0f);
+    st.progress = clampf(local_t / (part_dur > 0.1f ? part_dur : 360.0f), 0.0f, 1.0f);
+
+    // Smooth cinematic 0.24s dip-to-dark veil between distinct 3D scenes (skip continuous Hero Voltage -> Bulb!)
+    float dip_in  = (sid == SC_HERO_BULB) ? 0.0f : (1.0f - smoothstepf(0.0f, 0.24f, lt));
+    float dip_out = (sid == SC_HERO_VOLTAGE || sid == SC_RECAP_4) ? 0.0f : smoothstepf(beat_dur - 0.24f, beat_dur, lt);
+    // Also fade cleanly out at the very end of any episode
+    float ep_out = smoothstepf(part_dur - 0.35f, part_dur, local_t);
+    st.transition_dim = fmaxf(fmaxf(dip_in, dip_out), ep_out * 0.85f);
 
     const BeatSpec *bc = &BEATS[beat_idx];
     float fade_in = smoothstepf(0.0f, 0.50f, lt);

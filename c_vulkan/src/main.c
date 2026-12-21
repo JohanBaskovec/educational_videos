@@ -15,21 +15,23 @@ static double now_sec(void) {
 }
 
 int main(int argc, char **argv) {
-    const char *out_path = "../videos/how-electricity-works/output/how_electricity_works_vk.mp4";
+    const char *out_path = "../videos/how-electricity-works/output/part1_atoms_and_current.mp4";
     const char *keyframes_arg = NULL;
     const char *preview_dir = "preview_vk";
-    float duration = 360.0f;
+    int part = 0; // 0 = full 360s, 1..5 = standalone Reels/TikTok episode!
+    float duration = -1.0f;
     int fps = 30;
     int width = 1080;
     int height = 1920;
     int msaa_num = 4;
-    int crf = 21;
-    int maxrate_kbps = 1850;
+    int crf = 19;
+    int maxrate_kbps = 2200;
     int start_frame = 0;
     int end_frame = -1;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) out_path = argv[++i];
+        else if (strcmp(argv[i], "--part") == 0 && i + 1 < argc) part = atoi(argv[++i]);
         else if (strcmp(argv[i], "--keyframes") == 0 && i + 1 < argc) keyframes_arg = argv[++i];
         else if (strcmp(argv[i], "--preview-dir") == 0 && i + 1 < argc) preview_dir = argv[++i];
         else if (strcmp(argv[i], "--duration") == 0 && i + 1 < argc) duration = (float)atof(argv[++i]);
@@ -42,6 +44,10 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--start-frame") == 0 && i + 1 < argc) start_frame = atoi(argv[++i]);
         else if (strcmp(argv[i], "--end-frame") == 0 && i + 1 < argc) end_frame = atoi(argv[++i]);
     }
+
+    float part_start = 0.0f, part_dur = 360.0f;
+    scene_get_part_range(part, &part_start, &part_dur);
+    if (duration > 0.0f) part_dur = duration;
 
     VkSampleCountFlagBits msaa = VK_SAMPLE_COUNT_1_BIT;
     if (msaa_num == 4) msaa = VK_SAMPLE_COUNT_4_BIT;
@@ -76,7 +82,7 @@ int main(int argc, char **argv) {
         while (tok) {
             float sec = (float)atof(tok);
             uint8_t *rgba = NULL;
-            scene_render_frame(&sc, &vk, &hud, sec, duration, &rgba);
+            scene_render_frame(&sc, &vk, &hud, sec, part_start, part_dur, &rgba);
 
             char fname[512];
             snprintf(fname, sizeof(fname), "%s/vk_%.2fs.png", preview_dir, sec);
@@ -88,7 +94,7 @@ int main(int argc, char **argv) {
         free(copy);
         printf("Done keyframes in %.2fs\n", now_sec() - t_start);
     } else {
-        int total_frames = (int)roundf(duration * (float)fps);
+        int total_frames = (int)roundf(part_dur * (float)fps);
         if (end_frame < 0 || end_frame > total_frames) end_frame = total_frames;
         if (start_frame < 0) start_frame = 0;
         int render_count = end_frame - start_frame;
@@ -113,15 +119,15 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        printf("Rendering frames [%d..%d) (%d frames, %dx%d @ %dfps, MSAA %dx) -> %s...\n",
-               start_frame, end_frame, render_count, width, height, fps, (int)vk.msaa, out_path);
+        printf("Rendering Part %d [%.1fs..%.1fs] frames [%d..%d) (%d frames, %dx%d @ %dfps, MSAA %dx) -> %s...\n",
+               part, part_start, part_start + part_dur, start_frame, end_frame, render_count, width, height, fps, (int)vk.msaa, out_path);
         fflush(stdout);
 
         double t_render0 = now_sec();
         for (int f = start_frame; f < end_frame; f++) {
             float sec = (float)f / (float)fps;
             uint8_t *rgba = NULL;
-            scene_render_frame(&sc, &vk, &hud, sec, duration, &rgba);
+            scene_render_frame(&sc, &vk, &hud, sec, part_start, part_dur, &rgba);
 
             if (fwrite(rgba, 1, frame_bytes, ff) != frame_bytes) {
                 fprintf(stderr, "Error writing frame %d to ffmpeg pipe!\n", f);

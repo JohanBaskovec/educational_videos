@@ -372,62 +372,66 @@ static int write_wav_stereo16(const char *path, const float *bufL, const float *
 // ---------------------------------------------------------------------------
 int main(int argc, char **argv) {
     const char *out_path = "/tmp/electricity_upbeat.wav";
-    double duration = 120.0;
+    double duration = 73.0;
+    int part = 1;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) out_path = argv[++i];
         else if (strcmp(argv[i], "--duration") == 0 && i + 1 < argc) duration = atof(argv[++i]);
+        else if (strcmp(argv[i], "--part") == 0 && i + 1 < argc) part = atoi(argv[++i]);
     }
+
+    // Per-episode key & tempo palette so binge-watching all 5 Reels stays fresh & cohesive!
+    static const double part_shifts[5] = { 0.0, 2.0, -2.0, 3.0, 0.0 };    // D, E, C, F, D Major!
+    static const double part_bpms[5]   = { 108.0, 110.0, 106.0, 112.0, 108.0 };
+    int pidx = (part >= 1 && part <= 5) ? (part - 1) : 0;
+    double key_shift = part_shifts[pidx];
+    double bpm = part_bpms[pidx];
+    double outro_hold = (part == 5) ? 10.5 : 5.2;
 
     size_t total_samples = (size_t)llround(duration * SAMPLE_RATE);
     float *outL = (float *)calloc(total_samples, sizeof(float));
     float *outR = (float *)calloc(total_samples, sizeof(float));
     if (!outL || !outR) { fprintf(stderr, "OOM\n"); return 1; }
 
-    // 108 BPM in D Major — bright, curious, energetic Kurzgesagt-style science!
-    // Section A (0..3): Dmaj9 -> Bm7 -> Gmaj9 -> Aadd9
-    // Section B (4..7): Gmaj9 -> A6  -> Bm9   -> F#m7 (exciting lift in Ch 3 & Ch 5!)
+    // Upbeat science progression transposed smoothly by key_shift
     const double chords[8][PAD_NOTES] = {
-        { 50, 57, 61, 64 }, // 0: Dmaj9  (D3 A3 C#4 E4)
-        { 47, 54, 57, 62 }, // 1: Bm7    (B2 F#3 A3 D4)
-        { 43, 50, 54, 57 }, // 2: Gmaj9  (G2 D3 F#3 A3)
-        { 45, 52, 57, 59 }, // 3: Aadd9  (A2 E3 A3 B3)
-        { 43, 50, 54, 59 }, // 4: Gmaj7  (G2 D3 F#3 B3)
-        { 45, 52, 57, 61 }, // 5: A6     (A2 E3 A3 C#4)
-        { 47, 54, 57, 61 }, // 6: Bm9    (B2 F#3 A3 C#4)
-        { 42, 49, 52, 57 }, // 7: F#m7   (F#2 C#3 E3 A3)
+        { 50, 57, 61, 64 }, // 0: Imaj9
+        { 47, 54, 57, 62 }, // 1: vi7
+        { 43, 50, 54, 57 }, // 2: IVmaj9
+        { 45, 52, 57, 59 }, // 3: Vadd9
+        { 43, 50, 54, 59 }, // 4: IVmaj7 (Section B lift!)
+        { 45, 52, 57, 61 }, // 5: V6
+        { 47, 54, 57, 61 }, // 6: vi9
+        { 42, 49, 52, 57 }, // 7: iii7
     };
-    const double bass_roots[8] = { 38, 35, 43, 45, 43, 45, 35, 42 }; // D2 B1 G2 A2 | G2 A2 B1 F#2
+    const double bass_roots[8] = { 38, 35, 43, 45, 43, 45, 35, 42 };
 
-    // Sparkly Kurzgesagt-style marimba arpeggios (16th-note slots, -1 = rest!)
     const int arp_pat[8][16] = {
-        { 62, -1, 66, 69, -1, 73, 69, -1, 74, -1, 73, 69, -1, 66, 69, -1 }, // Dmaj9
-        { 59, -1, 62, 66, -1, 69, 66, -1, 71, -1, 69, 66, -1, 62, 66, -1 }, // Bm7
-        { 55, -1, 59, 62, -1, 66, 62, -1, 67, -1, 66, 62, -1, 59, 62, -1 }, // Gmaj9
-        { 57, -1, 61, 64, -1, 69, 64, -1, 71, -1, 69, 64, -1, 61, 64, -1 }, // Aadd9
-        { 67, -1, 71, 74, -1, 78, 74, -1, 79, -1, 78, 74, -1, 71, 74, -1 }, // Gmaj7 (lift!)
-        { 69, -1, 73, 76, -1, 81, 76, -1, 78, -1, 76, 73, -1, 69, 73, -1 }, // A6
-        { 71, -1, 74, 78, -1, 81, 78, -1, 83, -1, 81, 78, -1, 74, 78, -1 }, // Bm9
-        { 66, -1, 69, 73, -1, 76, 73, -1, 78, -1, 76, 73, -1, 69, 73, -1 }, // F#m7
+        { 62, -1, 66, 69, -1, 73, 69, -1, 74, -1, 73, 69, -1, 66, 69, -1 },
+        { 59, -1, 62, 66, -1, 69, 66, -1, 71, -1, 69, 66, -1, 62, 66, -1 },
+        { 55, -1, 59, 62, -1, 66, 62, -1, 67, -1, 66, 62, -1, 59, 62, -1 },
+        { 57, -1, 61, 64, -1, 69, 64, -1, 71, -1, 69, 64, -1, 61, 64, -1 },
+        { 67, -1, 71, 74, -1, 78, 74, -1, 79, -1, 78, 74, -1, 71, 74, -1 },
+        { 69, -1, 73, 76, -1, 81, 76, -1, 78, -1, 76, 73, -1, 69, 73, -1 },
+        { 71, -1, 74, 78, -1, 81, 78, -1, 83, -1, 81, 78, -1, 74, 78, -1 },
+        { 66, -1, 69, 73, -1, 76, 73, -1, 78, -1, 76, 73, -1, 69, 73, -1 },
     };
 
-    // Catchy uplifting science lead melody (plays across 4 bars = 64 sixteenth slots!)
-    // Simple, joyful, curious motif in D Major pentatonic/major
     const int lead_motif[4][16] = {
-        { 74, -1, -1, 76, -1, -1, 78, -1, 81, -1, -1, 78, -1, -1, 76, -1 }, // Bar 1: D5 E5 F#5 A5 F#5 E5
-        { 74, -1, -1, -1, 71, -1, 74, -1, 78, -1, -1, -1, 76, -1, -1, -1 }, // Bar 2: D5 B4 D5 F#5 E5
-        { 71, -1, -1, 74, -1, -1, 76, -1, 78, -1, 81, -1, 78, -1, 74, -1 }, // Bar 3: B4 D5 E5 F#5 A5 F#5 D5
-        { 76, -1, -1, -1, 78, -1, 76, -1, 73, -1, -1, -1, -1, -1, -1, -1 }, // Bar 4: E5 F#5 E5 C#5
+        { 74, -1, -1, 76, -1, -1, 78, -1, 81, -1, -1, 78, -1, -1, 76, -1 },
+        { 74, -1, -1, -1, 71, -1, 74, -1, 78, -1, -1, -1, 76, -1, -1, -1 },
+        { 71, -1, -1, 74, -1, -1, 76, -1, 78, -1, 81, -1, 78, -1, 74, -1 },
+        { 76, -1, -1, -1, 78, -1, 76, -1, 73, -1, -1, -1, -1, -1, -1, -1 },
     };
 
-    const double bpm = 108.0;
-    const double sec_per_beat = 60.0 / bpm;        // 0.5556s
-    const double sec_per_16th = sec_per_beat / 4.0; // 0.1389s
-    const double sec_per_bar  = sec_per_beat * 4.0; // 2.2222s
+    const double sec_per_beat = 60.0 / bpm;
+    const double sec_per_16th = sec_per_beat / 4.0;
+    const double sec_per_bar  = sec_per_beat * 4.0;
 
     WarmPad pad;
     memset(&pad, 0, sizeof(pad));
-    for (int v = 0; v < PAD_NOTES; v++) pad.cur_hz[v] = midi_to_hz(chords[0][v]);
+    for (int v = 0; v < PAD_NOTES; v++) pad.cur_hz[v] = midi_to_hz(chords[0][v] + key_shift);
 
     SvfFilter pad_fl = {0}, pad_fr = {0};
     SynthBass bass;
@@ -443,7 +447,6 @@ int main(int argc, char **argv) {
     reverb_init(&reverb);
 
     PingPongDelay delay;
-    // Tempo-synced dotted-8th (3×16th) left & quarter (4×16th) right!
     delay_init(&delay, (int)(SAMPLE_RATE * sec_per_16th * 3.0), (int)(SAMPLE_RATE * sec_per_beat));
 
     double rev_hp_l = 0.0, rev_hp_r = 0.0;
@@ -457,30 +460,22 @@ int main(int argc, char **argv) {
         int bar_idx = (int)floor(t / sec_per_bar);
         int bar_in_phrase = bar_idx % 4;
         double u_song = clampd(t / duration, 0.0, 1.0);
-        // Evolving 6-minute musical arc: alternating Section A (bright home) & Section B (exciting lift)!
-        int cycle_16bar = (bar_idx / 8) % 3;
-        int use_section_b = (cycle_16bar == 1 || (u_song > 0.78 && u_song < 0.96));
-        int chord_idx = (t >= duration - 11.0) ? 0 : (bar_in_phrase + (use_section_b ? 4 : 0));
+        // Tight Reels/TikTok 65-79s arc: bright intro -> energetic Section B lift at mid-reel -> satisfying resolution!
+        int use_section_b = (u_song >= 0.42 && u_song < 0.78);
+        int chord_idx = (t >= duration - outro_hold) ? 0 : (bar_in_phrase + (use_section_b ? 4 : 0));
 
-        // Energetic arrangement dynamics with breathing interludes so a 6-minute track stays fresh!
-        double intro_in   = smoothstepd(0.0, 1.4, t);
-        double outro_out  = 1.0 - smoothstepd(duration - 3.8, duration, t);
+        double intro_in   = smoothstepd(0.0, 1.0, t);
+        double outro_out  = 1.0 - smoothstepd(duration - 2.6, duration, t);
         double master_env = intro_in * outro_out;
 
-        // Gentle 8-bar drum breath around 33% and 66% of the video so groove returns with fresh punch!
-        double breath1 = 1.0 - 0.88 * smoothstepd(duration * 0.31, duration * 0.32, t) * (1.0 - smoothstepd(duration * 0.35, duration * 0.36, t));
-        double breath2 = 1.0 - 0.88 * smoothstepd(duration * 0.64, duration * 0.65, t) * (1.0 - smoothstepd(duration * 0.68, duration * 0.69, t));
-        double breath  = breath1 * breath2;
+        // Soft upbeat drums enter cleanly at 3.5s and drop out smoothly for the outro hold
+        double drum_lvl  = smoothstepd(3.4, 4.4, t) * (1.0 - smoothstepd(duration - outro_hold - 0.6, duration - outro_hold + 0.2, t));
+        double bass_lvl  = smoothstepd(1.6, 3.6, t) * (1.0 - smoothstepd(duration - outro_hold, duration - outro_hold + 2.0, t));
+        double arp_lvl   = smoothstepd(0.3, 1.6, t) * (1.0 - smoothstepd(duration - 3.6, duration - 1.2, t));
 
-        // Soft drums enter quickly right at 4.5s and drop out cleanly for the final 11s recap
-        double drum_lvl  = smoothstepd(4.2, 5.5, t) * (1.0 - smoothstepd(duration - 11.8, duration - 10.8, t)) * breath;
-        double bass_lvl  = smoothstepd(2.0, 4.5, t) * (1.0 - smoothstepd(duration - 11.2, duration - 9.0, t)) * (0.45 + 0.55 * breath);
-        double arp_lvl   = smoothstepd(0.4, 2.0, t) * (1.0 - smoothstepd(duration - 5.5, duration - 2.0, t));
-
-        // Catchy uplifting science lead melody enters on alternating 8-bar phrases across the full 6 minutes!
-        double phrase_pos = fmod(t, 36.0);
-        double lead_cyc = smoothstepd(8.0, 10.0, phrase_pos) * (1.0 - smoothstepd(25.0, 27.5, phrase_pos));
-        double lead_lvl = lead_cyc * smoothstepd(12.0, 14.5, t) * (1.0 - smoothstepd(duration - 12.5, duration - 10.5, t));
+        // Catchy science melody appears in two crisp bursts (16-38% and 56-84% of the episode!)
+        double lead_lvl = smoothstepd(duration * 0.16, duration * 0.19, t) * (1.0 - smoothstepd(duration * 0.37, duration * 0.40, t))
+                        + smoothstepd(duration * 0.56, duration * 0.59, t) * (1.0 - smoothstepd(duration * 0.84, duration * 0.88, t));
         lead_lvl = clampd(lead_lvl, 0.0, 1.0);
 
         int step = (int)floor(t / sec_per_16th);
@@ -488,88 +483,77 @@ int main(int argc, char **argv) {
             prev_step = step;
             int s16 = step % 16;
 
-            // --- 1. SOFT UPBEAT DRUMS ---
             if (drum_lvl > 0.02) {
-                // Warm punchy kick: beats 1 (0), 3 (8), plus bouncy syncopation on 10 (& of 3)!
                 if (s16 == 0 || s16 == 8) {
                     drums_trigger_kick(&drums, 0.44 * drum_lvl);
                 } else if (s16 == 10 && (bar_idx % 2 == 1)) {
                     drums_trigger_kick(&drums, 0.30 * drum_lvl);
                 }
-                // Crisp soft rim-clap on beats 2 (4) and 4 (12)
                 if (s16 == 4 || s16 == 12) {
                     drums_trigger_rim(&drums, 0.28 * drum_lvl);
                 }
-                // Bouncy soft hi-hat groove on 8ths + light 16th ghost ticks!
                 if (s16 % 2 == 0) {
-                    double hvel = (s16 % 4 == 2) ? 0.14 : 0.085; // Offbeat accent for bounce!
+                    double hvel = (s16 % 4 == 2) ? 0.14 : 0.085;
                     drums_trigger_hat(&drums, hvel * drum_lvl, (s16 == 14) ? 0.055 : 0.024);
-                } else if (t > 24.0 && (s16 == 7 || s16 == 15)) {
+                } else if (t > 16.0 && (s16 == 7 || s16 == 15)) {
                     drums_trigger_hat(&drums, 0.055 * drum_lvl, 0.018);
                 }
             }
 
-            // --- 2. BOUNCY SYNCOPATED SYNTH BASS ---
             if (bass_lvl > 0.02) {
-                double root = bass_roots[chord_idx];
+                double root = bass_roots[chord_idx] + key_shift;
                 if (s16 == 0 || s16 == 3 || s16 == 8 || s16 == 11) {
-                    double note = (s16 == 3 || s16 == 11) ? root + 12.0 : root; // Playful octave bounce!
+                    double note = (s16 == 3 || s16 == 11) ? root + 12.0 : root;
                     double vel = (s16 == 0 || s16 == 8) ? 0.34 : 0.24;
                     trigger_bass(&bass, note, vel * bass_lvl);
                 } else if (s16 == 14) {
-                    trigger_bass(&bass, root + 7.0, 0.22 * bass_lvl); // Fifth turnaround!
+                    trigger_bass(&bass, root + 7.0, 0.22 * bass_lvl);
                 }
             }
 
-            // --- 3. BRIGHT SCIENCE MARIMBA / KALIMBA ARPEGGIO ---
             if (arp_lvl > 0.02) {
                 int anote = arp_pat[chord_idx][s16];
                 if (anote > 0) {
                     double vel = (s16 % 4 == 0 ? 0.22 : 0.15) * arp_lvl;
                     double pan = sin((double)step * 0.85) * 0.52;
-                    trigger_voice(voices, 0, (double)anote, vel, 0.42, pan);
+                    trigger_voice(voices, 0, (double)anote + key_shift, vel, 0.42, pan);
                 }
             }
 
-            // --- 4. WARM ELECTRIC-PIANO CHORD STABS ON BEAT 1 ---
-            if (s16 == 0 && t < duration - 4.0) {
+            if (s16 == 0 && t < duration - 3.0) {
                 for (int n = 0; n < PAD_NOTES; n++) {
                     double pan = ((double)n - 1.5) * 0.26;
-                    trigger_voice(voices, 2, chords[chord_idx][n] + 12.0, 0.11, 1.65, pan);
+                    trigger_voice(voices, 2, chords[chord_idx][n] + 12.0 + key_shift, 0.11, 1.65, pan);
                 }
             }
 
-            // --- 5. CATCHY UPLIFTING SCIENCE LEAD MOTIF ---
             if (lead_lvl > 0.05) {
                 int lnote = lead_motif[bar_in_phrase][s16];
                 if (lnote > 0) {
-                    trigger_voice(voices, 1, (double)lnote, 0.20 * lead_lvl, 0.68, 0.12 * sin(t));
+                    trigger_voice(voices, 1, (double)lnote + key_shift, 0.20 * lead_lvl, 0.68, 0.12 * sin(t));
                 }
             }
 
-            // Final resolving sparkling Dmaj9 chord at the 4-Essentials Recap!
-            if (fabs(t - (duration - 11.0)) < sec_per_16th * 0.6) {
-                trigger_voice(voices, 2, 62.0, 0.18, 4.2, -0.35);
-                trigger_voice(voices, 2, 66.0, 0.17, 4.5, -0.10);
-                trigger_voice(voices, 2, 69.0, 0.17, 4.8,  0.15);
-                trigger_voice(voices, 0, 74.0, 0.18, 5.0,  0.35);
+            // Sparkling tonic maj9 resolution chord at the outro hold!
+            if (fabs(t - (duration - outro_hold)) < sec_per_16th * 0.6) {
+                trigger_voice(voices, 2, 62.0 + key_shift, 0.18, 4.0, -0.35);
+                trigger_voice(voices, 2, 66.0 + key_shift, 0.17, 4.2, -0.10);
+                trigger_voice(voices, 2, 69.0 + key_shift, 0.17, 4.5,  0.15);
+                trigger_voice(voices, 0, 74.0 + key_shift, 0.18, 4.8,  0.35);
             }
         }
 
-        // Process Soft Drums & compute gentle sidechain ducking factor
         double drL = 0.0, drR = 0.0, kick_duck = 0.0;
         drums_process(&drums, dt, &drL, &drR, &kick_duck);
         double sidechain = 1.0 - 0.26 * clampd(kick_duck, 0.0, 1.0);
 
-        // Process Bouncy Synth Bass
         double bass_sig = bass_process(&bass, dt) * (1.0 - 0.18 * clampd(kick_duck, 0.0, 1.0));
 
-        // Process Warm Detuned Pad (gentle sidechain bounce!)
         double padL = 0.0, padR = 0.0;
         const double detune[3] = { 0.9975, 1.0000, 1.0025 };
         const double pan_pos[PAD_NOTES] = { -0.45, 0.45, -0.22, 0.22 };
         for (int v = 0; v < PAD_NOTES; v++) {
-            double target_hz = midi_to_hz(chords[chord_idx][v]);
+            double target_hz = midi_to_hz(chords[chord_idx][v] + key_shift);
             pad.cur_hz[v] += (target_hz - pad.cur_hz[v]) * 0.00035;
             double vs = 0.0;
             for (int d = 0; d < 3; d++) {
@@ -663,8 +647,8 @@ int main(int argc, char **argv) {
 
     int rc = write_wav_stereo16(out_path, outL, outR, total_samples);
     if (rc == 0) {
-        printf("Generated %.1fs upbeat 108 BPM science soundtrack -> %s (peak gain %.2fx)\n",
-               duration, out_path, gain);
+        printf("Generated Part %d %.1fs upbeat %.0f BPM science soundtrack -> %s (peak gain %.2fx)\n",
+               part, duration, bpm, out_path, gain);
     }
 
     delay_free(&delay);
