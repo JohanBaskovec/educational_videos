@@ -5,7 +5,7 @@ LDFLAGS := -lvulkan $(shell pkg-config --libs pangocairo) -lm
 SHADERS_SRC := shaders/pbr.vert shaders/pbr.frag shaders/glow.vert shaders/glow.frag
 SHADERS_SPV := $(SHADERS_SRC:=.spv)
 
-SRCS := src/main.c src/mesh.c src/vk_engine.c src/hud_cairo.c src/scene.c
+SRCS := src/main.c src/mesh.c src/vk_engine.c src/hud_cairo.c src/scene.c src/scenes_ch3_5.c
 TARGET := electricity_vk
 
 .PHONY: all clean shaders

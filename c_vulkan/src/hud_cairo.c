@@ -167,8 +167,8 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
         draw_pango_centered(cr, st->kicker, "Inter Bold 19",
                             W * 0.5, 174.0 + st->head_slide_y, 940.0,
                             0.220, 0.741, 0.973, st->head_opacity, 1.0, 0);
-        draw_pango_centered(cr, st->headline_markup, "Inter Display Heavy 49",
-                            W * 0.5, 212.0 + st->head_slide_y, 960.0,
+        draw_pango_centered(cr, st->headline_markup, "Inter Display Heavy 44",
+                            W * 0.5, 214.0 + st->head_slide_y, 980.0,
                             1.0, 1.0, 1.0, st->head_opacity, 1.05, 1);
     }
 
@@ -234,6 +234,94 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
 
         pango_font_description_free(cd);
         g_object_unref(cl);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3B. STAGGERED 3-KEY SUMMARY CARDS (Beat 16 Recap)
+    // -----------------------------------------------------------------------
+    if (st->summary_local_t >= 0.0f) {
+        const struct {
+            const char *sym;
+            const char *title;
+            const char *desc;
+            CalloutTheme theme;
+        } items[3] = {
+            { "V", "Voltage (Volts)",    "The electrical push that moves electrons", THEME_GOLD  },
+            { "A", "Current (Amps)",     "How fast electrons flow around the loop",  THEME_CYAN  },
+            { "Ω", "Resistance (Ohms)",  "Slows the flow to create heat & light",    THEME_CORAL },
+        };
+
+        double card_w = 860.0;
+        double card_h = 132.0;
+        double start_y = 435.0;
+        double gap = 24.0;
+        double cx = (W - card_w) * 0.5;
+
+        for (int i = 0; i < 3; i++) {
+            float p = smoothstepf(0.35f + i * 0.75f, 0.95f + i * 0.75f, st->summary_local_t);
+            if (p <= 0.01f) continue;
+            double slide = (1.0 - ease_out_cubic(p)) * 24.0;
+            double cy = start_y + i * (card_h + gap) + slide;
+
+            double tr, tg, tb;
+            theme_rgb(items[i].theme, &tr, &tg, &tb);
+
+            // Shadow
+            rounded_rect_path(cr, cx, cy + 10.0, card_w, card_h, 26.0);
+            cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.44 * p);
+            cairo_fill(cr);
+
+            // Card body
+            rounded_rect_path(cr, cx, cy, card_w, card_h, 26.0);
+            cairo_set_source_rgba(cr, 0.035, 0.059, 0.114, 0.88 * p);
+            cairo_fill_preserve(cr);
+            cairo_set_line_width(cr, 1.6);
+            cairo_set_source_rgba(cr, 0.580, 0.639, 0.722, 0.28 * p);
+            cairo_stroke(cr);
+
+            // Colored square icon badge
+            double bx = cx + 32.0, by = cy + (card_h - 74.0) * 0.5;
+            rounded_rect_path(cr, bx, by, 74.0, 74.0, 20.0);
+            cairo_set_source_rgba(cr, tr, tg, tb, 0.16 * p);
+            cairo_fill_preserve(cr);
+            cairo_set_line_width(cr, 1.6);
+            cairo_set_source_rgba(cr, tr, tg, tb, 0.50 * p);
+            cairo_stroke(cr);
+
+            // Symbol inside badge
+            PangoLayout *sl = pango_cairo_create_layout(cr);
+            PangoFontDescription *sd = pango_font_description_from_string("Inter Display Heavy 28");
+            pango_layout_set_font_description(sl, sd);
+            pango_layout_set_text(sl, items[i].sym, -1);
+            int sw, sh;
+            pango_layout_get_pixel_size(sl, &sw, &sh);
+            cairo_move_to(cr, bx + (74.0 - sw) * 0.5, by + (74.0 - sh) * 0.5);
+            cairo_set_source_rgba(cr, tr, tg, tb, p);
+            pango_cairo_show_layout(cr, sl);
+            pango_font_description_free(sd);
+            g_object_unref(sl);
+
+            // Title & description
+            PangoLayout *tl = pango_cairo_create_layout(cr);
+            PangoFontDescription *td = pango_font_description_from_string("Inter Bold 25");
+            pango_layout_set_font_description(tl, td);
+            pango_layout_set_text(tl, items[i].title, -1);
+            cairo_move_to(cr, bx + 98.0, cy + 28.0);
+            cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, p);
+            pango_cairo_show_layout(cr, tl);
+            pango_font_description_free(td);
+            g_object_unref(tl);
+
+            PangoLayout *dl = pango_cairo_create_layout(cr);
+            PangoFontDescription *dd = pango_font_description_from_string("Inter Medium 20");
+            pango_layout_set_font_description(dl, dd);
+            pango_layout_set_text(dl, items[i].desc, -1);
+            cairo_move_to(cr, bx + 98.0, cy + 72.0);
+            cairo_set_source_rgba(cr, 0.796, 0.835, 0.882, p);
+            pango_cairo_show_layout(cr, dl);
+            pango_font_description_free(dd);
+            g_object_unref(dl);
+        }
     }
 
     // -----------------------------------------------------------------------

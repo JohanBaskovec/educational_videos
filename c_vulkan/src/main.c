@@ -15,15 +15,17 @@ static double now_sec(void) {
 }
 
 int main(int argc, char **argv) {
-    const char *out_path = "../videos/how-electricity-works/output/how_electricity_works_vk_20s.mp4";
+    const char *out_path = "../videos/how-electricity-works/output/how_electricity_works_vk.mp4";
     const char *keyframes_arg = NULL;
     const char *preview_dir = "preview_vk";
-    float duration = 20.0f;
+    float duration = 120.0f;
     int fps = 30;
     int width = 1080;
     int height = 1920;
     int msaa_num = 4;
     int crf = 18;
+    int start_frame = 0;
+    int end_frame = -1;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) out_path = argv[++i];
@@ -35,6 +37,8 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--height") == 0 && i + 1 < argc) height = atoi(argv[++i]);
         else if (strcmp(argv[i], "--msaa") == 0 && i + 1 < argc) msaa_num = atoi(argv[++i]);
         else if (strcmp(argv[i], "--crf") == 0 && i + 1 < argc) crf = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--start-frame") == 0 && i + 1 < argc) start_frame = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--end-frame") == 0 && i + 1 < argc) end_frame = atoi(argv[++i]);
     }
 
     VkSampleCountFlagBits msaa = VK_SAMPLE_COUNT_1_BIT;
@@ -83,6 +87,9 @@ int main(int argc, char **argv) {
         printf("Done keyframes in %.2fs\n", now_sec() - t_start);
     } else {
         int total_frames = (int)roundf(duration * (float)fps);
+        if (end_frame < 0 || end_frame > total_frames) end_frame = total_frames;
+        if (start_frame < 0) start_frame = 0;
+        int render_count = end_frame - start_frame;
         size_t frame_bytes = (size_t)width * (size_t)height * 4;
 
         char ff_cmd[1024];
@@ -97,12 +104,12 @@ int main(int argc, char **argv) {
             return 1;
         }
 
-        printf("Rendering %d frames (%dx%d @ %dfps, MSAA %dx) directly to %s...\n",
-               total_frames, width, height, fps, (int)vk.msaa, out_path);
+        printf("Rendering frames [%d..%d) (%d frames, %dx%d @ %dfps, MSAA %dx) -> %s...\n",
+               start_frame, end_frame, render_count, width, height, fps, (int)vk.msaa, out_path);
         fflush(stdout);
 
         double t_render0 = now_sec();
-        for (int f = 0; f < total_frames; f++) {
+        for (int f = start_frame; f < end_frame; f++) {
             float sec = (float)f / (float)fps;
             uint8_t *rgba = NULL;
             scene_render_frame(&sc, &vk, &hud, sec, duration, &rgba);
@@ -112,12 +119,13 @@ int main(int argc, char **argv) {
                 break;
             }
 
-            if ((f + 1) % 60 == 0 || f + 1 == total_frames) {
+            int done = (f - start_frame) + 1;
+            if (done % 150 == 0 || done == render_count) {
                 double elapsed = now_sec() - t_render0;
-                double rate = (f + 1) / (elapsed > 0.001 ? elapsed : 0.001);
-                double eta = (total_frames - (f + 1)) / (rate > 0.001 ? rate : 0.001);
+                double rate = done / (elapsed > 0.001 ? elapsed : 0.001);
+                double eta = (render_count - done) / (rate > 0.001 ? rate : 0.001);
                 printf("Progress: %d/%d (%d%%) | %.2f fps | ETA %.1fs\n",
-                       f + 1, total_frames, ((f + 1) * 100) / total_frames, rate, eta);
+                       done, render_count, (done * 100) / render_count, rate, eta);
                 fflush(stdout);
             }
         }
@@ -129,7 +137,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         printf("Finished %d frames + H.264 encode -> %s in %.2fs total (%.2f avg fps)!\n",
-               total_frames, out_path, total_s, total_frames / total_s);
+               render_count, out_path, total_s, render_count / total_s);
     }
 
     hud_destroy(&hud);

@@ -38,6 +38,7 @@ typedef struct {
     float sub_opacity;
     float sub_slide_y;
     float footer_opacity;
+    float summary_local_t; // >= 0 activates the staggered V / A / Ω recap card stack
 
     HudCallout callouts[MAX_CALLOUTS];
     int callout_count;
