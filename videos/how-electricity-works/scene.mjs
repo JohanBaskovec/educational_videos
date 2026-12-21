@@ -1,39 +1,44 @@
 import * as THREE from '/node_modules/three/build/three.module.js';
+import {
+  clamp,
+  lerp,
+  smoothstep,
+  easeOutCubic,
+  easeInOutCubic,
+  seededRandom,
+  createStudioEnvMap,
+  GLOW_TEX,
+  MATERIALS,
+  createElectronMesh,
+  createBattery,
+  createLightBulb,
+  createStudioFloor,
+  addWireSegment,
+} from './helpers.mjs';
+import {
+  buildVoltageCompareScene,
+  buildResistanceScene,
+  buildConductorInsulatorScene,
+  buildSwitchScene,
+  buildSeriesScene,
+  buildParallelScene,
+  buildShortCircuitScene,
+  buildDcAcScene,
+  buildGeneratorScene,
+  buildPowerGridScene,
+} from './scenes_extra.mjs';
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
-const DURATION = 20.0;
+const DURATION = 120.0; // 2 minutes (16 beats × 7.5s = 1/3 slower than original 5.0s beats)
 
 // ---------------------------------------------------------------------------
-// Math & Easing Helpers
-// ---------------------------------------------------------------------------
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const lerp = (a, b, t) => a + (b - a) * t;
-const smoothstep = (e0, e1, x) => {
-  const t = clamp((x - e0) / (e1 - e0), 0, 1);
-  return t * t * (3 - 2 * t);
-};
-const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
-const easeInOutCubic = (x) => {
-  const t = clamp(x, 0, 1);
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-};
-
-function seededRandom(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Renderer, Scene, Camera & Procedural Studio Environment
+// Renderer, Scene, Camera & Studio Lighting
 // ---------------------------------------------------------------------------
 const canvas = document.getElementById('gl-canvas');
 const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: true,
+  antialias: false,
   alpha: true,
   powerPreference: 'high-performance',
   preserveDrawingBuffer: true,
@@ -45,41 +50,10 @@ renderer.toneMappingExposure = 1.15;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-
 const camera = new THREE.PerspectiveCamera(40, WIDTH / HEIGHT, 0.1, 100);
-camera.position.set(0, 0.4, 9.0);
-camera.lookAt(0, 0, 0);
+scene.environment = createStudioEnvMap(renderer);
 
-// Procedural Studio PMREM Environment for crisp metallic copper/brass/glass reflections
-function createStudioEnvMap() {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x0b1222);
-
-  const panels = [
-    { pos: [0, 8, 2], rot: [Math.PI / 2, 0, 0], scale: [12, 8, 1], color: 0xe6f2ff, intensity: 3.5 },
-    { pos: [-8, 3, 4], rot: [0, Math.PI / 2, 0], scale: [10, 6, 1], color: 0x38bdf8, intensity: 2.8 },
-    { pos: [8, 2, 3], rot: [0, -Math.PI / 2, 0], scale: [10, 6, 1], color: 0xffd6a5, intensity: 2.6 },
-    { pos: [0, -6, 0], rot: [-Math.PI / 2, 0, 0], scale: [14, 14, 1], color: 0x162238, intensity: 1.0 },
-  ];
-  const planeGeo = new THREE.PlaneGeometry(1, 1);
-  for (const p of panels) {
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(p.color).multiplyScalar(p.intensity), side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(planeGeo, mat);
-    mesh.position.set(...p.pos);
-    mesh.rotation.set(...p.rot);
-    mesh.scale.set(...p.scale);
-    envScene.add(mesh);
-  }
-  const rt = pmrem.fromScene(envScene, 0.04);
-  pmrem.dispose();
-  return rt.texture;
-}
-scene.environment = createStudioEnvMap();
-
-// Lights
-const hemiLight = new THREE.HemisphereLight(0x8ec5fc, 0x0b1120, 0.9);
-scene.add(hemiLight);
+scene.add(new THREE.HemisphereLight(0x8ec5fc, 0x0b1120, 0.92));
 
 const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.2);
 keyLight.position.set(5, 8, 7);
@@ -89,125 +63,16 @@ const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
 rimLight.position.set(-7, 3, -4);
 scene.add(rimLight);
 
-const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.7);
+const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.72);
 fillLight.position.set(0, -4, 6);
 scene.add(fillLight);
 
-// ---------------------------------------------------------------------------
-// Procedural Soft Glow Sprite Texture
-// ---------------------------------------------------------------------------
-function makeGlowTexture(innerColor, midColor, outerColor) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0.0, innerColor);
-  g.addColorStop(0.22, midColor);
-  g.addColorStop(0.55, outerColor);
-  g.addColorStop(1.0, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-const cyanGlowTex = makeGlowTexture('rgba(235,252,255,1)', 'rgba(56,189,248,0.75)', 'rgba(14,165,233,0.16)');
-const coralGlowTex = makeGlowTexture('rgba(255,230,235,0.95)', 'rgba(251,113,133,0.65)', 'rgba(244,63,94,0.12)');
-const warmGlowTex = makeGlowTexture('rgba(255,252,230,1)', 'rgba(255,205,90,0.82)', 'rgba(255,130,20,0.18)');
-
-// Helper: build a crisp glowing electron unit (sphere + additive halo)
-const electronSphereGeo = new THREE.SphereGeometry(0.09, 20, 20);
-const electronCoreMat = new THREE.MeshStandardMaterial({
-  color: 0x7dd3fc,
-  emissive: 0x0ea5e9,
-  emissiveIntensity: 2.0,
-  roughness: 0.18,
-  metalness: 0.1,
-});
-
-function createElectronMesh(scale = 1.0) {
-  const group = new THREE.Group();
-  const core = new THREE.Mesh(electronSphereGeo, electronCoreMat);
-  core.scale.setScalar(scale);
-  group.add(core);
-
-  const spriteMat = new THREE.SpriteMaterial({
-    map: cyanGlowTex,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    opacity: 0.9,
-  });
-  const glow = new THREE.Sprite(spriteMat);
-  glow.scale.setScalar(0.68 * scale);
-  group.add(glow);
-  group.userData = { core, glow, spriteMat };
-  return group;
-}
-
-// Helper: canvas texture for crisp battery label (+ / -)
-function createBatteryLabelTexture() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 512;
-  const ctx = c.getContext('2d');
-
-  // Top metallic copper-gold band (Duracell-style iconic silhouette)
-  const topGrad = ctx.createLinearGradient(0, 0, 1024, 0);
-  topGrad.addColorStop(0.0, '#b97335');
-  topGrad.addColorStop(0.3, '#e7a968');
-  topGrad.addColorStop(0.55, '#c47c3c');
-  topGrad.addColorStop(0.85, '#f0bb7d');
-  topGrad.addColorStop(1.0, '#b97335');
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, 1024, 156);
-
-  // Dark matte body
-  ctx.fillStyle = '#111827';
-  ctx.fillRect(0, 156, 1024, 356);
-
-  // Crisp metallic divider ring
-  ctx.fillStyle = '#fde68a';
-  ctx.fillRect(0, 152, 1024, 6);
-
-  // Draw symbols at front facing side (u ≈ 0.5)
-  const cx = 512;
-
-  // Big crisp '+' on upper band
-  ctx.fillStyle = '#fff5f7';
-  ctx.font = '900 92px Inter, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('+', cx, 84);
-
-  // '1.5V' badge in center
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '800 54px Inter, sans-serif';
-  ctx.fillText('1.5V', cx, 265);
-
-  ctx.fillStyle = '#64748b';
-  ctx.font = '700 28px Inter, sans-serif';
-  ctx.fillText('BATTERY', cx, 322);
-
-  // Big crisp '−' near bottom
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = '900 100px Inter, sans-serif';
-  ctx.fillText('−', cx, 430);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 // ===========================================================================
-// BEAT 1 GROUP: 3D COPPER ATOM (0.0s – 5.0s)
+// SCENE 1 (Beat 1, 0.0–7.5s): 3D COPPER ATOM
 // ===========================================================================
 const atomGroup = new THREE.Group();
 scene.add(atomGroup);
 
-// Nucleus cluster (protons + neutrons)
 const nucleusGroup = new THREE.Group();
 atomGroup.add(nucleusGroup);
 
@@ -226,7 +91,7 @@ const neutronMat = new THREE.MeshStandardMaterial({
   metalness: 0.55,
 });
 
-const nucleonGeo = new THREE.SphereGeometry(0.24, 24, 24);
+const nucleonGeo = new THREE.SphereGeometry(0.24, 22, 22);
 const randAtom = seededRandom(42);
 const nucleonCount = 22;
 for (let i = 0; i < nucleonCount; i++) {
@@ -244,7 +109,7 @@ for (let i = 0; i < nucleonCount; i++) {
 
 const nucleusGlow = new THREE.Sprite(
   new THREE.SpriteMaterial({
-    map: coralGlowTex,
+    map: GLOW_TEX.coral,
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -254,46 +119,35 @@ const nucleusGlow = new THREE.Sprite(
 nucleusGlow.scale.setScalar(2.4);
 nucleusGroup.add(nucleusGlow);
 
-// 3 Tilted Orbital Shells + Orbiting Electrons with curved glowing trails
 const orbitSpecs = [
-  { radius: 1.25, tiltX: 0.95, tiltY: 0.35, tiltZ: 0.2, speed: 1.9, count: 2, phaseOffset: 0.4 },
-  { radius: 1.68, tiltX: -0.85, tiltY: 0.55, tiltZ: 0.75, speed: 1.35, count: 3, phaseOffset: 1.1 },
-  { radius: 2.02, tiltX: 0.38, tiltY: -0.5, tiltZ: -0.4, speed: 1.05, count: 2, phaseOffset: 2.2 },
+  { radius: 1.25, tiltX: 0.95, tiltY: 0.35, tiltZ: 0.2, speed: 1.25, count: 2, phaseOffset: 0.4 },
+  { radius: 1.68, tiltX: -0.85, tiltY: 0.55, tiltZ: 0.75, speed: 0.92, count: 3, phaseOffset: 1.1 },
+  { radius: 2.02, tiltX: 0.38, tiltY: -0.5, tiltZ: -0.4, speed: 0.70, count: 2, phaseOffset: 2.2 },
 ];
 
 const atomElectrons = [];
-const orbitRingMat = new THREE.MeshBasicMaterial({
-  color: 0x38bdf8,
-  transparent: true,
-  opacity: 0.24,
-});
+const orbitRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25 });
 
 for (const spec of orbitSpecs) {
   const shell = new THREE.Group();
   shell.rotation.set(spec.tiltX, spec.tiltY, spec.tiltZ);
   atomGroup.add(shell);
 
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(spec.radius, 0.015, 12, 120), orbitRingMat);
-  shell.add(ring);
+  shell.add(new THREE.Mesh(new THREE.TorusGeometry(spec.radius, 0.015, 10, 100), orbitRingMat));
 
   for (let k = 0; k < spec.count; k++) {
-    const eMesh = createElectronMesh(1.15);
+    const eMesh = createElectronMesh(1.1);
     shell.add(eMesh);
 
-    // Build a short luminous arc trail behind the electron
     const trailPts = [];
-    const trailLen = 14;
-    for (let j = 0; j < trailLen; j++) {
-      const a = -(j / (trailLen - 1)) * 0.55;
+    for (let j = 0; j < 14; j++) {
+      const a = -(j / 13) * 0.52;
       trailPts.push(new THREE.Vector3(Math.cos(a) * spec.radius, Math.sin(a) * spec.radius, 0));
     }
-    const trailGeo = new THREE.BufferGeometry().setFromPoints(trailPts);
-    const trailMat = new THREE.LineBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.55,
-    });
-    const trail = new THREE.Line(trailGeo, trailMat);
+    const trail = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(trailPts),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52 })
+    );
     shell.add(trail);
 
     atomElectrons.push({
@@ -308,70 +162,41 @@ for (const spec of orbitSpecs) {
 }
 
 // ===========================================================================
-// BEAT 2 GROUP: INSIDE A COPPER WIRE CROSS-SECTION (4.5s – 9.8s)
+// SCENE 2 (Beat 2, 7.5–15.0s): CUTAWAY COPPER WIRE & FREE ELECTRONS
 // ===========================================================================
 const wireSectionGroup = new THREE.Group();
 wireSectionGroup.visible = false;
 scene.add(wireSectionGroup);
 
-// Sleek cutaway copper cylinder (back half opaque metallic copper, front half open/faint glass)
-// Note: CylinderGeometry rotated z=PI/2 keeps local +Z facing the camera (theta=0 is +Z, theta=PI is -Z).
-const copperOuterMat = new THREE.MeshStandardMaterial({
-  color: 0xd47942,
-  metalness: 0.88,
-  roughness: 0.24,
-  side: THREE.DoubleSide,
-});
 const wireBackShell = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.62, 1.62, 7.6, 48, 1, true, Math.PI * 0.48, Math.PI * 1.04),
-  copperOuterMat
+  new THREE.CylinderGeometry(1.62, 1.62, 7.6, 44, 1, true, Math.PI * 0.48, Math.PI * 1.04),
+  MATERIALS.copperOuter
 );
 wireBackShell.rotation.z = Math.PI / 2;
 wireSectionGroup.add(wireBackShell);
 
-// Inner dark cavity lining behind the atoms
-const wireInnerMat = new THREE.MeshStandardMaterial({
-  color: 0x26140b,
-  metalness: 0.55,
-  roughness: 0.52,
-  side: THREE.BackSide,
-});
 const wireInnerShell = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.52, 1.52, 7.58, 48, 1, true, Math.PI * 0.48, Math.PI * 1.04),
-  wireInnerMat
+  new THREE.CylinderGeometry(1.52, 1.52, 7.58, 44, 1, true, Math.PI * 0.48, Math.PI * 1.04),
+  new THREE.MeshStandardMaterial({ color: 0x26140b, metalness: 0.55, roughness: 0.52, side: THREE.BackSide })
 );
 wireInnerShell.rotation.z = Math.PI / 2;
 wireSectionGroup.add(wireInnerShell);
 
-// Front glass cutaway cover so viewer clearly sees it's a round copper wire without blocking atoms
 const wireFrontGlass = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.62, 1.62, 7.6, 48, 1, true, -Math.PI * 0.52, Math.PI * 1.04),
-  new THREE.MeshPhysicalMaterial({
-    color: 0xf59e0b,
-    transparent: true,
-    opacity: 0.10,
-    roughness: 0.12,
-    metalness: 0.08,
-    clearcoat: 1.0,
-    depthWrite: false,
-  })
+  new THREE.CylinderGeometry(1.62, 1.62, 7.6, 44, 1, true, -Math.PI * 0.52, Math.PI * 1.04),
+  new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.10, roughness: 0.12, metalness: 0.1, depthWrite: false })
 );
 wireFrontGlass.rotation.z = Math.PI / 2;
 wireSectionGroup.add(wireFrontGlass);
 
-// End copper rings to frame the cutaway cleanly
-const endRingGeo = new THREE.TorusGeometry(1.58, 0.08, 16, 64);
-const endRingL = new THREE.Mesh(endRingGeo, copperOuterMat);
-endRingL.rotation.y = Math.PI / 2;
-endRingL.position.x = -3.8;
-wireSectionGroup.add(endRingL);
+const endRingGeo = new THREE.TorusGeometry(1.58, 0.08, 14, 56);
+for (const dx of [-3.8, 3.8]) {
+  const ring = new THREE.Mesh(endRingGeo, MATERIALS.copperOuter);
+  ring.rotation.y = Math.PI / 2;
+  ring.position.x = dx;
+  wireSectionGroup.add(ring);
+}
 
-const endRingR = new THREE.Mesh(endRingGeo, copperOuterMat);
-endRingR.rotation.y = Math.PI / 2;
-endRingR.position.x = 3.8;
-wireSectionGroup.add(endRingR);
-
-// 3D Lattice of Copper Atom Cores (+) inside the wire
 const copperIonMat = new THREE.MeshStandardMaterial({
   color: 0xe87b4c,
   emissive: 0x9a3412,
@@ -379,18 +204,14 @@ const copperIonMat = new THREE.MeshStandardMaterial({
   metalness: 0.65,
   roughness: 0.25,
 });
-const copperIonGeo = new THREE.SphereGeometry(0.28, 22, 22);
+const copperIonGeo = new THREE.SphereGeometry(0.28, 20, 20);
 const copperIons = [];
-
-const cols = 6;
-const rows = 3;
-for (let c = 0; c < cols; c++) {
-  for (let r = 0; r < rows; r++) {
+for (let c = 0; c < 6; c++) {
+  for (let r = 0; r < 3; r++) {
     for (let d = 0; d < 2; d++) {
-      const x = lerp(-2.9, 2.9, c / (cols - 1));
+      const x = lerp(-2.9, 2.9, c / 5);
       const y = (r - 1) * 0.82;
       const z = (d - 0.5) * 0.78;
-      // Keep inside cylinder radius
       if (Math.hypot(y, z) > 1.25) continue;
       const ion = new THREE.Mesh(copperIonGeo, copperIonMat);
       ion.position.set(x, y, z);
@@ -400,7 +221,6 @@ for (let c = 0; c < cols; c++) {
   }
 }
 
-// 28 Free Electrons drifting randomly from atom to atom inside the copper wire
 const randWire = seededRandom(1337);
 const freeElectrons = [];
 for (let i = 0; i < 28; i++) {
@@ -414,9 +234,10 @@ for (let i = 0; i < 28; i++) {
     ax: 0.45 + randWire() * 0.55,
     ay: 0.28 + randWire() * 0.35,
     az: 0.22 + randWire() * 0.3,
-    fx: 1.1 + randWire() * 1.4,
-    fy: 1.3 + randWire() * 1.6,
-    fz: 1.0 + randWire() * 1.2,
+    // 1/3 slower drift frequencies!
+    fx: 0.75 + randWire() * 0.95,
+    fy: 0.85 + randWire() * 1.05,
+    fz: 0.68 + randWire() * 0.82,
     px: randWire() * Math.PI * 2,
     py: randWire() * Math.PI * 2,
     pz: randWire() * Math.PI * 2,
@@ -424,276 +245,22 @@ for (let i = 0; i < 28; i++) {
 }
 
 // ===========================================================================
-// BEAT 3 & 4 GROUP: COMPLETE 3D CIRCUIT (BATTERY + WIRES + BULB) (9.5s – 20.0s)
+// SCENE 3 & 4 (Beats 3 & 4, 15.0–30.0s, plus Recap Backdrop 112.5–120.0s)
 // ===========================================================================
 const circuitGroup = new THREE.Group();
 circuitGroup.visible = false;
 scene.add(circuitGroup);
+circuitGroup.add(createStudioFloor(-2.25));
 
-// Studio floor grid subtly illuminated by the glowing bulb
-const floorMat = new THREE.MeshStandardMaterial({
-  color: 0x090f1d,
-  roughness: 0.42,
-  metalness: 0.35,
-});
-const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), floorMat);
-floorMesh.rotation.x = -Math.PI / 2;
-floorMesh.position.y = -2.25;
-circuitGroup.add(floorMesh);
+const heroBatt = createBattery({ voltageText: '1.5V', subLabel: 'BATTERY', scale: 1.0 });
+heroBatt.group.position.set(-1.72, -0.35, 0);
+circuitGroup.add(heroBatt.group);
 
-const gridHelper = new THREE.GridHelper(20, 24, 0x1e3a5f, 0x111c33);
-gridHelper.position.y = -2.24;
-gridHelper.material.transparent = true;
-gridHelper.material.opacity = 0.45;
-circuitGroup.add(gridHelper);
+const heroBulb = createLightBulb({ scale: 1.0, withPointLight: true });
+heroBulb.group.position.set(1.48, -0.55, 0);
+circuitGroup.add(heroBulb.group);
 
-// --- 3D BATTERY (Left side: x = -1.75) ---
-const batteryGroup = new THREE.Group();
-batteryGroup.position.set(-1.72, -0.35, 0);
-circuitGroup.add(batteryGroup);
-
-const battTex = createBatteryLabelTexture();
-const battBody = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.62, 0.62, 2.35, 48),
-  new THREE.MeshStandardMaterial({
-    map: battTex,
-    roughness: 0.32,
-    metalness: 0.38,
-  })
-);
-// Orient the '+ / 1.5V / -' text directly toward camera (+Z)
-battBody.rotation.y = Math.PI;
-batteryGroup.add(battBody);
-
-const metalTerminalMat = new THREE.MeshStandardMaterial({
-  color: 0xdbeafe,
-  metalness: 0.92,
-  roughness: 0.18,
-});
-
-// Top cap (+)
-const battTopCap = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.62, 0.08, 40), metalTerminalMat);
-battTopCap.position.y = 1.20;
-batteryGroup.add(battTopCap);
-
-const battPlusNub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.22, 32), metalTerminalMat);
-battPlusNub.position.y = 1.33;
-batteryGroup.add(battPlusNub);
-
-// Bottom base (-)
-const battBotCap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.60, 0.12, 40), metalTerminalMat);
-battBotCap.position.y = -1.22;
-batteryGroup.add(battBotCap);
-
-// Glowing terminal rings (+ coral, - cyan) that pulse when activated
-const plusRingMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.0 });
-const plusRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 16, 48), plusRingMat);
-plusRing.rotation.x = Math.PI / 2;
-plusRing.position.y = 1.34;
-batteryGroup.add(plusRing);
-
-const minusRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0 });
-const minusRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.035, 16, 48), minusRingMat);
-minusRing.rotation.x = Math.PI / 2;
-minusRing.position.y = -1.26;
-batteryGroup.add(minusRing);
-
-// --- 3D LIGHT BULB + SOCKET (Right side: x = +1.48) ---
-const bulbGroup = new THREE.Group();
-bulbGroup.position.set(1.48, -0.55, 0);
-circuitGroup.add(bulbGroup);
-
-// Sleek dark ceramic socket base
-const socketBase = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.68, 0.76, 0.56, 40),
-  new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 })
-);
-socketBase.position.y = -1.12;
-bulbGroup.add(socketBase);
-
-// Threaded brass screw collar
-const brassMat = new THREE.MeshStandardMaterial({
-  color: 0xd9a05b,
-  metalness: 0.9,
-  roughness: 0.24,
-});
-const screwBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.40, 0.62, 36), brassMat);
-screwBase.position.y = -0.58;
-bulbGroup.add(screwBase);
-
-// Brass threads
-for (let i = 0; i < 4; i++) {
-  const thread = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.032, 12, 36), brassMat);
-  thread.rotation.x = Math.PI / 2;
-  thread.position.y = -0.78 + i * 0.13;
-  bulbGroup.add(thread);
-}
-
-// Smoothly splined glass envelope (real classic A19 bulb lathe profile!)
-const bulbSpline = new THREE.SplineCurve([
-  new THREE.Vector2(0.41, -0.28),
-  new THREE.Vector2(0.43, 0.0),
-  new THREE.Vector2(0.57, 0.28),
-  new THREE.Vector2(0.84, 0.66),
-  new THREE.Vector2(0.96, 1.06),
-  new THREE.Vector2(0.92, 1.44),
-  new THREE.Vector2(0.72, 1.76),
-  new THREE.Vector2(0.38, 1.96),
-  new THREE.Vector2(0.01, 2.02),
-]);
-const bulbGlassGeo = new THREE.LatheGeometry(bulbSpline.getPoints(48), 56);
-const bulbGlassMat = new THREE.MeshPhysicalMaterial({
-  color: 0xeef6ff,
-  transparent: true,
-  opacity: 0.22,
-  roughness: 0.08,
-  metalness: 0.05,
-  reflectivity: 0.95,
-  clearcoat: 1.0,
-  clearcoatRoughness: 0.06,
-  side: THREE.FrontSide,
-  depthWrite: false,
-});
-const bulbGlass = new THREE.Mesh(bulbGlassGeo, bulbGlassMat);
-bulbGroup.add(bulbGlass);
-
-// Internal glass stem
-const stemMat = new THREE.MeshPhysicalMaterial({
-  color: 0xcbd5e1,
-  transparent: true,
-  opacity: 0.35,
-  roughness: 0.15,
-});
-const glassStem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 0.72, 20), stemMat);
-glassStem.position.y = 0.08;
-bulbGroup.add(glassStem);
-
-// Twin metal lead-in support wires inside bulb
-const leadWireMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
-const leftLeadCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(-0.14, -0.25, 0),
-  new THREE.Vector3(-0.22, 0.45, 0),
-  new THREE.Vector3(-0.34, 0.92, 0),
-]);
-const rightLeadCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(0.14, -0.25, 0),
-  new THREE.Vector3(0.22, 0.45, 0),
-  new THREE.Vector3(0.34, 0.92, 0),
-]);
-bulbGroup.add(new THREE.Mesh(new THREE.TubeGeometry(leftLeadCurve, 20, 0.022, 10, false), leadWireMat));
-bulbGroup.add(new THREE.Mesh(new THREE.TubeGeometry(rightLeadCurve, 20, 0.022, 10, false), leadWireMat));
-
-// Coiled 3D Helical Tungsten Filament!
-const filamentPts = [];
-const coilTurns = 11;
-const coilSteps = 140;
-for (let i = 0; i <= coilSteps; i++) {
-  const u = i / coilSteps;
-  const x = lerp(-0.34, 0.34, u);
-  const archY = 0.92 + Math.sin(u * Math.PI) * 0.24;
-  const angle = u * coilTurns * Math.PI * 2;
-  const rCoil = 0.068 * Math.sin(u * Math.PI * 0.9 + 0.15);
-  filamentPts.push(new THREE.Vector3(x, archY + Math.cos(angle) * rCoil, Math.sin(angle) * rCoil));
-}
-const filamentCurve = new THREE.CatmullRomCurve3(filamentPts);
-const filamentMat = new THREE.MeshStandardMaterial({
-  color: 0x64748b,
-  emissive: 0xff6b00,
-  emissiveIntensity: 0.0,
-  metalness: 0.7,
-  roughness: 0.3,
-});
-const filamentMesh = new THREE.Mesh(new THREE.TubeGeometry(filamentCurve, 120, 0.022, 8, false), filamentMat);
-bulbGroup.add(filamentMesh);
-
-// Dynamic Bulb Glow Sprites & Real 3D Point Light
-const bulbInnerGlowMat = new THREE.SpriteMaterial({
-  map: warmGlowTex,
-  transparent: true,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  opacity: 0.0,
-});
-const bulbInnerGlow = new THREE.Sprite(bulbInnerGlowMat);
-bulbInnerGlow.position.set(0, 1.08, 0);
-bulbInnerGlow.scale.setScalar(2.4);
-bulbGroup.add(bulbInnerGlow);
-
-const bulbOuterGlowMat = new THREE.SpriteMaterial({
-  map: warmGlowTex,
-  transparent: true,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  opacity: 0.0,
-});
-const bulbOuterGlow = new THREE.Sprite(bulbOuterGlowMat);
-bulbOuterGlow.position.set(0, 1.08, 0);
-bulbOuterGlow.scale.setScalar(5.8);
-bulbGroup.add(bulbOuterGlow);
-
-const bulbLight = new THREE.PointLight(0xffcb6b, 0, 16, 1.6);
-bulbLight.position.set(1.48, 0.55, 0.2);
-circuitGroup.add(bulbLight);
-
-// Subtle warm shimmer sparks around glowing bulb filament
-const sparkParticles = [];
-const randSparks = seededRandom(99);
-for (let i = 0; i < 16; i++) {
-  const spMat = new THREE.SpriteMaterial({
-    map: warmGlowTex,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    opacity: 0,
-  });
-  const sp = new THREE.Sprite(spMat);
-  sp.scale.setScalar(0.18 + randSparks() * 0.22);
-  bulbGroup.add(sp);
-  sparkParticles.push({
-    sprite: sp,
-    mat: spMat,
-    angle: randSparks() * Math.PI * 2,
-    radius: 0.25 + randSparks() * 0.55,
-    speed: 0.5 + randSparks() * 0.7,
-    yBase: 0.85 + randSparks() * 0.5,
-    phase: randSparks() * Math.PI * 2,
-  });
-}
-
-// --- COMPLETE 3D CIRCUIT WIRE LOOP (Exact path electrons travel!) ---
-// Electron flow: Battery (-) bottom -> lower wire -> bulb left lead -> filament -> bulb right lead -> upper wire -> Battery (+) top
-const circuitLoopPts = [
-  // Battery (-) bottom terminal
-  new THREE.Vector3(-1.72, -1.62, 0.0),
-  new THREE.Vector3(-1.72, -2.02, 0.0),
-  new THREE.Vector3(-1.35, -2.08, 0.0),
-  // Lower wire across to bulb left socket
-  new THREE.Vector3(-0.15, -2.08, 0.0),
-  new THREE.Vector3(0.95, -2.08, 0.0),
-  new THREE.Vector3(1.22, -1.85, 0.0),
-  new THREE.Vector3(1.26, -1.35, 0.0),
-  // Up left lead inside bulb
-  new THREE.Vector3(1.26, -0.30, 0.0),
-  new THREE.Vector3(1.14, 0.37, 0.0),
-  // Through bulb filament arch
-  new THREE.Vector3(1.48, 0.61, 0.0),
-  new THREE.Vector3(1.82, 0.37, 0.0),
-  // Down right lead inside bulb & out to upper return wire
-  new THREE.Vector3(1.74, -0.35, 0.0),
-  new THREE.Vector3(1.92, -1.30, 0.0),
-  new THREE.Vector3(2.38, -1.30, 0.0),
-  new THREE.Vector3(2.58, -0.80, 0.0),
-  new THREE.Vector3(2.58, 1.55, 0.0),
-  new THREE.Vector3(2.25, 1.98, 0.0),
-  // Upper wire returning to Battery (+) top terminal
-  new THREE.Vector3(0.45, 2.02, 0.0),
-  new THREE.Vector3(-1.30, 2.02, 0.0),
-  new THREE.Vector3(-1.72, 1.80, 0.0),
-  new THREE.Vector3(-1.72, 1.02, 0.0),
-];
-
-// External wire segments (excluding inside battery & inside bulb glass) rendered as sleek translucent copper-tinted tubes
-const lowerWireCurve = new THREE.CatmullRomCurve3([
+const heroLowerWire = addWireSegment(circuitGroup, [
   new THREE.Vector3(-1.72, -1.62, 0.0),
   new THREE.Vector3(-1.72, -2.02, 0.0),
   new THREE.Vector3(-1.30, -2.08, 0.0),
@@ -701,9 +268,9 @@ const lowerWireCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(0.95, -2.08, 0.0),
   new THREE.Vector3(1.20, -1.86, 0.0),
   new THREE.Vector3(1.22, -1.52, 0.0),
-]);
+], 0.14, 72);
 
-const upperWireCurve = new THREE.CatmullRomCurve3([
+const heroUpperWire = addWireSegment(circuitGroup, [
   new THREE.Vector3(1.78, -1.52, 0.0),
   new THREE.Vector3(2.35, -1.48, 0.0),
   new THREE.Vector3(2.58, -1.05, 0.0),
@@ -713,78 +280,236 @@ const upperWireCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(-1.35, 2.02, 0.0),
   new THREE.Vector3(-1.72, 1.78, 0.0),
   new THREE.Vector3(-1.72, 1.02, 0.0),
-]);
+], 0.14, 80);
 
-const translucentWireMat = new THREE.MeshPhysicalMaterial({
-  color: 0xd97745,
-  emissive: 0x3a1c0c,
-  emissiveIntensity: 0.35,
-  transparent: true,
-  opacity: 0.34,
-  roughness: 0.18,
-  metalness: 0.45,
-  depthWrite: false,
-});
-
-const innerWireCoreMat = new THREE.MeshBasicMaterial({
-  color: 0x38bdf8,
-  transparent: true,
-  opacity: 0.14,
-});
-
-for (const c of [lowerWireCurve, upperWireCurve]) {
-  circuitGroup.add(new THREE.Mesh(new THREE.TubeGeometry(c, 96, 0.14, 18, false), translucentWireMat));
-  circuitGroup.add(new THREE.Mesh(new THREE.TubeGeometry(c, 96, 0.03, 10, false), innerWireCoreMat));
-}
-
-// Copper terminal clips where wires meet battery & socket
-const clipMat = new THREE.MeshStandardMaterial({ color: 0xd97745, metalness: 0.88, roughness: 0.24 });
-const clipPositions = [
-  [-1.72, -1.62, 0],
-  [-1.72, 1.02, 0],
-  [1.22, -1.52, 0],
-  [1.78, -1.52, 0],
-];
-for (const pos of clipPositions) {
-  const clip = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 20), clipMat);
+for (const pos of [[-1.72, -1.62, 0], [-1.72, 1.02, 0], [1.22, -1.52, 0], [1.78, -1.52, 0]]) {
+  const clip = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 18), MATERIALS.copperClip);
   clip.position.set(...pos);
   circuitGroup.add(clip);
 }
 
-// Complete closed electron travel spline (including internal battery pass so density stays uniform)
 const fullElectronCurve = new THREE.CatmullRomCurve3([
-  ...circuitLoopPts,
+  new THREE.Vector3(-1.72, -1.62, 0.0),
+  new THREE.Vector3(-1.72, -2.02, 0.0),
+  new THREE.Vector3(-1.35, -2.08, 0.0),
+  new THREE.Vector3(-0.15, -2.08, 0.0),
+  new THREE.Vector3(0.95, -2.08, 0.0),
+  new THREE.Vector3(1.22, -1.85, 0.0),
+  new THREE.Vector3(1.26, -1.35, 0.0),
+  new THREE.Vector3(1.26, -0.30, 0.0),
+  new THREE.Vector3(1.14, 0.37, 0.0),
+  new THREE.Vector3(1.48, 0.61, 0.0),
+  new THREE.Vector3(1.82, 0.37, 0.0),
+  new THREE.Vector3(1.74, -0.35, 0.0),
+  new THREE.Vector3(1.92, -1.30, 0.0),
+  new THREE.Vector3(2.38, -1.30, 0.0),
+  new THREE.Vector3(2.58, -0.80, 0.0),
+  new THREE.Vector3(2.58, 1.55, 0.0),
+  new THREE.Vector3(2.25, 1.98, 0.0),
+  new THREE.Vector3(0.45, 2.02, 0.0),
+  new THREE.Vector3(-1.30, 2.02, 0.0),
+  new THREE.Vector3(-1.72, 1.80, 0.0),
+  new THREE.Vector3(-1.72, 1.02, 0.0),
   new THREE.Vector3(-1.72, -0.35, 0.0),
 ], true, 'catmullrom', 0.25);
 
-const CIRCUIT_ELECTRON_COUNT = 34;
-const circuitElectrons = [];
-for (let i = 0; i < CIRCUIT_ELECTRON_COUNT; i++) {
+const circuitElectrons = Array.from({ length: 34 }, (_, i) => {
   const e = createElectronMesh(0.92);
   circuitGroup.add(e);
-  circuitElectrons.push({ mesh: e, u0: i / CIRCUIT_ELECTRON_COUNT, jitterSeed: i * 1.93 });
-}
+  return { mesh: e, u0: i / 34, jitterSeed: i * 1.93 };
+});
 
-// Subtle directional chevrons along lower & upper wires showing electron flow direction
-const chevronShape = new THREE.ConeGeometry(0.13, 0.28, 16);
 const chevronMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0 });
-const flowChevrons = [
-  { pos: new THREE.Vector3(-0.35, -2.08, 0.22), rotZ: -Math.PI / 2 }, // pointing right on bottom wire
-  { pos: new THREE.Vector3(0.45, -2.08, 0.22), rotZ: -Math.PI / 2 },
-  { pos: new THREE.Vector3(2.58, 0.35, 0.22), rotZ: 0 },              // pointing up on right wire
-  { pos: new THREE.Vector3(0.35, 2.02, 0.22), rotZ: Math.PI / 2 },    // pointing left on top wire
-  { pos: new THREE.Vector3(-0.55, 2.02, 0.22), rotZ: Math.PI / 2 },
-];
-for (const ch of flowChevrons) {
-  const m = new THREE.Mesh(chevronShape, chevronMat);
-  m.position.copy(ch.pos);
+const chevronGeo = new THREE.ConeGeometry(0.13, 0.28, 14);
+for (const ch of [
+  { pos: [-0.35, -2.08, 0.22], rotZ: -Math.PI / 2 },
+  { pos: [0.45, -2.08, 0.22], rotZ: -Math.PI / 2 },
+  { pos: [2.58, 0.35, 0.22], rotZ: 0 },
+  { pos: [0.35, 2.02, 0.22], rotZ: Math.PI / 2 },
+  { pos: [-0.55, 2.02, 0.22], rotZ: Math.PI / 2 },
+]) {
+  const m = new THREE.Mesh(chevronGeo, chevronMat);
+  m.position.set(...ch.pos);
   m.rotation.z = ch.rotZ;
   circuitGroup.add(m);
 }
 
 // ===========================================================================
-// DOM & 3D-Projected Callout Overlay System
+// CHAPTERS 2–5 SPECIALIZED 3D SCENES
 // ===========================================================================
+const voltageCompareScene = buildVoltageCompareScene();
+const resistanceScene = buildResistanceScene();
+const conductorInsulatorScene = buildConductorInsulatorScene();
+const switchScene = buildSwitchScene();
+const seriesScene = buildSeriesScene();
+const parallelScene = buildParallelScene();
+const shortCircuitScene = buildShortCircuitScene();
+const dcAcScene = buildDcAcScene();
+const generatorScene = buildGeneratorScene();
+const powerGridScene = buildPowerGridScene();
+
+for (const s of [
+  voltageCompareScene,
+  resistanceScene,
+  conductorInsulatorScene,
+  switchScene,
+  seriesScene,
+  parallelScene,
+  shortCircuitScene,
+  dcAcScene,
+  generatorScene,
+  powerGridScene,
+]) {
+  scene.add(s.group);
+}
+
+// ===========================================================================
+// 16-BEAT STORYBOARD (7.5s per beat = 120.0s total, relaxed text-only pacing!)
+// ===========================================================================
+const BEATS = [
+  // CHAPTER 1: ATOMS & ELECTRONS (0.0 – 15.0s)
+  {
+    start: 0.0, end: 7.5,
+    chapter: 'CH 1 · ATOMS',
+    kicker: 'STEP 01 · THE BUILDING BLOCKS',
+    headline: `WHAT IS <span class="hl-cyan">ELECTRICITY</span>?`,
+    caption: `Everything around you is made of tiny <strong>atoms</strong> — with lightweight <strong class="hl-cyan">electrons (−)</strong> orbiting their core.`,
+    subPill: null,
+  },
+  {
+    start: 7.5, end: 15.0,
+    chapter: 'CH 1 · ATOMS',
+    kicker: 'STEP 02 · INSIDE A WIRE',
+    headline: `<span class="hl-cyan">FREE</span> ELECTRONS`,
+    caption: `Inside metals like <strong>copper</strong>, outer electrons easily break loose and hop from atom to atom.`,
+    subPill: { offset: 2.8, text: 'No battery yet → electrons drift randomly' },
+  },
+
+  // CHAPTER 2: VOLTAGE & CURRENT (15.0 – 37.5s)
+  {
+    start: 15.0, end: 22.5,
+    chapter: 'CH 2 · VOLTAGE & CURRENT',
+    kicker: 'STEP 03 · VOLTAGE (THE PUSH)',
+    headline: `ADD A <span class="hl-gold">BATTERY</span>`,
+    caption: `A battery creates an electrical push called <strong class="hl-gold">Voltage</strong> — moving electrons in <strong>one direction</strong>.`,
+    subPill: { offset: 2.8, text: '− pushes electrons away · + pulls them in' },
+  },
+  {
+    start: 22.5, end: 30.0,
+    chapter: 'CH 2 · VOLTAGE & CURRENT',
+    kicker: 'STEP 04 · ELECTRIC CURRENT',
+    headline: `POWERING A <span class="hl-gold">LIGHT BULB</span>`,
+    caption: `As electrons squeeze through the thin <strong>bulb filament</strong>, friction heats it until it glows bright.`,
+    subPill: { offset: 3.0, text: '⚡ Electricity is simply the flow of electrons' },
+  },
+  {
+    start: 30.0, end: 37.5,
+    chapter: 'CH 2 · VOLTAGE & CURRENT',
+    kicker: 'STEP 05 · PUSH VS. FLOW',
+    headline: `<span class="hl-gold">VOLTAGE</span> VS. <span class="hl-cyan">CURRENT</span>`,
+    caption: `Higher <strong class="hl-gold">Voltage</strong> pushes harder — creating more <strong class="hl-cyan">Current</strong> (faster electron flow) and brighter light.`,
+    subPill: { offset: 2.8, text: 'Voltage (V) = Push  ·  Current (A) = Flow Rate' },
+  },
+
+  // CHAPTER 3: RESISTANCE, CONDUCTORS & SWITCHES (37.5 – 60.0s)
+  {
+    start: 37.5, end: 45.0,
+    chapter: 'CH 3 · RESISTANCE',
+    kicker: 'STEP 06 · SLOWING THE FLOW',
+    headline: `WHAT IS <span class="hl-coral">RESISTANCE</span>?`,
+    caption: `<strong class="hl-coral">Resistance</strong> is anything that slows electrons down — like squeezing water through a narrow pipe.`,
+    subPill: { offset: 2.8, text: 'Measured in Ohms (Ω) · Turns extra energy into heat' },
+  },
+  {
+    start: 45.0, end: 52.5,
+    chapter: 'CH 3 · RESISTANCE',
+    kicker: 'STEP 07 · MATERIALS MATTER',
+    headline: `<span class="hl-cyan">CONDUCTORS</span> VS. <span class="hl-coral">INSULATORS</span>`,
+    caption: `<strong>Conductors</strong> like copper let electrons roam free. <strong>Insulators</strong> like rubber lock them tightly in place.`,
+    subPill: { offset: 2.8, text: 'That is why metal wires are wrapped in plastic!' },
+  },
+  {
+    start: 52.5, end: 60.0,
+    chapter: 'CH 3 · RESISTANCE',
+    kicker: 'STEP 08 · COMPLETE LOOPS',
+    headline: `HOW A <span class="hl-green">SWITCH</span> WORKS`,
+    caption: `Electrons need an unbroken loop. Flip a switch open, and the <strong>air gap</strong> stops the entire flow instantly.`,
+    subPill: { offset: 2.8, text: 'Air is an insulator — electrons cannot jump the gap' },
+  },
+
+  // CHAPTER 4: CIRCUITS & SAFETY (60.0 – 82.5s)
+  {
+    start: 60.0, end: 67.5,
+    chapter: 'CH 4 · CIRCUITS',
+    kicker: 'STEP 09 · ONE SHARED PATH',
+    headline: `<span class="hl-coral">SERIES</span> CIRCUITS`,
+    caption: `In a <strong>Series</strong> circuit, devices share one single loop — if one bulb breaks, the whole circuit shuts off.`,
+    subPill: { offset: 3.6, text: 'One break stops every device on the loop' },
+  },
+  {
+    start: 67.5, end: 75.0,
+    chapter: 'CH 4 · CIRCUITS',
+    kicker: 'STEP 10 · SEPARATE LANES',
+    headline: `<span class="hl-green">PARALLEL</span> CIRCUITS`,
+    caption: `In a <strong>Parallel</strong> circuit, each device gets its own lane — if one breaks, the rest keep shining bright.`,
+    subPill: { offset: 3.4, text: 'Homes are wired in parallel so outlets work independently' },
+  },
+  {
+    start: 75.0, end: 82.5,
+    chapter: 'CH 4 · CIRCUITS',
+    kicker: 'STEP 11 · ELECTRICAL SAFETY',
+    headline: `<span class="hl-coral">SHORT CIRCUITS</span> EXPLAINED`,
+    caption: `If wires bypass the bulb with zero resistance, electrons rush too fast — heating the wire dangerously hot.`,
+    subPill: { offset: 3.0, text: 'Circuit breakers trip automatically to prevent fires' },
+  },
+
+  // CHAPTER 5: DC, AC & POWER GRID (82.5 – 120.0s)
+  {
+    start: 82.5, end: 90.0,
+    chapter: 'CH 5 · DC, AC & GRID',
+    kicker: 'STEP 12 · BATTERY POWER',
+    headline: `<span class="hl-gold">DIRECT</span> CURRENT (DC)`,
+    caption: `Batteries produce <strong class="hl-gold">Direct Current (DC)</strong> — electrons march steadily in one single direction.`,
+    subPill: { offset: 2.8, text: 'Powers phones, laptops, EVs, and solar panels' },
+  },
+  {
+    start: 90.0, end: 97.5,
+    chapter: 'CH 5 · DC, AC & GRID',
+    kicker: 'STEP 13 · WALL OUTLET POWER',
+    headline: `<span class="hl-cyan">ALTERNATING</span> CURRENT (AC)`,
+    caption: `Wall outlets use <strong class="hl-cyan">Alternating Current (AC)</strong> — electrons wiggle back and forth 50–60 times every second.`,
+    subPill: { offset: 2.8, text: 'Back-and-forth motion still heats bulbs & runs motors!' },
+  },
+  {
+    start: 97.5, end: 105.0,
+    chapter: 'CH 5 · DC, AC & GRID',
+    kicker: 'STEP 14 · GENERATING POWER',
+    headline: `HOW <span class="hl-gold">GENERATORS</span> WORK`,
+    caption: `Spinning a <strong>magnet</strong> inside a coil of copper wire pushes electrons into motion — creating electricity.`,
+    subPill: { offset: 2.8, text: 'Wind turbines, hydro dams & steam plants all spin magnets' },
+  },
+  {
+    start: 105.0, end: 112.5,
+    chapter: 'CH 5 · DC, AC & GRID',
+    kicker: 'STEP 15 · THE POWER GRID',
+    headline: `FROM PLANT TO <span class="hl-gold">YOUR HOME</span>`,
+    caption: `<strong>Transformers</strong> boost voltage to cross cities with less loss, then step it safely down for your wall outlets.`,
+    subPill: { offset: 2.8, text: 'High voltage for travel · Safe voltage for home' },
+  },
+  {
+    start: 112.5, end: 120.0,
+    chapter: 'RECAP',
+    kicker: 'YOU GOT THE BASICS!',
+    headline: `THE <span class="hl-cyan">3 KEYS</span> OF ELECTRICITY`,
+    caption: `From tiny atoms to spinning generators — electricity is simply <strong>electrons pushed in a loop to do work</strong>.`,
+    subPill: null,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// DOM & 3D-Projected Callouts
+// ---------------------------------------------------------------------------
+const chapterLabelEl = document.getElementById('chapter-label');
 const progressFill = document.getElementById('progress-fill');
 const kickerEl = document.getElementById('kicker');
 const headlineEl = document.getElementById('headline');
@@ -793,19 +518,19 @@ const captionCard = document.getElementById('caption-card');
 const captionTextEl = document.getElementById('caption-text');
 const subPillEl = document.getElementById('sub-pill');
 const footerNoteEl = document.getElementById('footer-note');
+const summaryOverlayEl = document.getElementById('summary-overlay');
+const sumItems = [document.getElementById('sum-1'), document.getElementById('sum-2'), document.getElementById('sum-3')];
 const calloutsRoot = document.getElementById('callouts');
 const leaderSvg = document.getElementById('leader-svg');
 
-// Pre-create reusable callout slots (up to 3 simultaneous)
-const calloutEls = [];
-for (let i = 0; i < 3; i++) {
+const calloutEls = Array.from({ length: 3 }, () => {
   const el = document.createElement('div');
   el.className = 'callout cyan';
   el.innerHTML = `<span class="callout-dot"></span><span class="callout-label"></span>`;
   el.style.opacity = '0';
   calloutsRoot.appendChild(el);
-  calloutEls.push(el);
-}
+  return el;
+});
 
 function projectToScreen(worldVec3) {
   const v = worldVec3.clone().project(camera);
@@ -815,46 +540,9 @@ function projectToScreen(worldVec3) {
   };
 }
 
-// Storyboard Beats (cleanly paced for text-only reading)
-const BEATS = [
-  {
-    start: 0.0,
-    end: 4.8,
-    kicker: 'STEP 01 · THE BUILDING BLOCKS',
-    headline: `WHAT IS <span class="hl-cyan">ELECTRICITY</span>?`,
-    caption: `Everything around you is made of tiny <strong>atoms</strong> — with lightweight <strong class="hl-cyan">electrons (−)</strong> orbiting their core.`,
-    subPill: null,
-  },
-  {
-    start: 4.8,
-    end: 9.8,
-    kicker: 'STEP 02 · INSIDE A WIRE',
-    headline: `<span class="hl-cyan">FREE</span> ELECTRONS`,
-    caption: `Inside metals like <strong>copper</strong>, outer electrons easily break loose and hop from atom to atom.`,
-    subPill: { appearAt: 6.8, text: 'No battery yet → electrons drift randomly' },
-  },
-  {
-    start: 9.8,
-    end: 14.8,
-    kicker: 'STEP 03 · VOLTAGE (THE PUSH)',
-    headline: `ADD A <span class="hl-gold">BATTERY</span>`,
-    caption: `A battery creates an electrical push called <strong class="hl-gold">Voltage</strong> — moving electrons in <strong>one direction</strong>.`,
-    subPill: { appearAt: 11.6, text: '− pushes electrons away · + pulls them in' },
-  },
-  {
-    start: 14.8,
-    end: 20.0,
-    kicker: 'STEP 04 · ELECTRIC CURRENT',
-    headline: `POWERING A <span class="hl-gold">LIGHT BULB</span>`,
-    caption: `As electrons squeeze through the thin <strong>bulb filament</strong>, friction heats it until it glows bright.`,
-    subPill: { appearAt: 17.2, text: '⚡ Electricity is simply the flow of electrons' },
-  },
-];
-
 function updateOverlays(t, activeCallouts) {
   progressFill.style.width = `${clamp((t / DURATION) * 100, 0, 100).toFixed(2)}%`;
 
-  // Find active beat
   let beat = BEATS[BEATS.length - 1];
   for (const b of BEATS) {
     if (t >= b.start && t < b.end) {
@@ -863,38 +551,51 @@ function updateOverlays(t, activeCallouts) {
     }
   }
 
-  // Smooth fade in/out near beat boundaries
-  const fadeIn = smoothstep(beat.start, beat.start + 0.42, t);
-  const fadeOut = beat.end < DURATION ? 1 - smoothstep(beat.end - 0.35, beat.end, t) : 1;
+  const fadeIn = smoothstep(beat.start, beat.start + 0.5, t);
+  const fadeOut = beat.end < DURATION ? 1 - smoothstep(beat.end - 0.42, beat.end, t) : 1;
   const vis = fadeIn * fadeOut;
 
+  chapterLabelEl.textContent = beat.chapter;
   kickerEl.textContent = beat.kicker;
   headlineEl.innerHTML = beat.headline;
   headlineWrap.style.opacity = vis.toFixed(3);
-  headlineWrap.style.transform = `translateY(${((1 - easeOutCubic(fadeIn)) * 18).toFixed(1)}px)`;
+  headlineWrap.style.transform = `translateY(${((1 - easeOutCubic(fadeIn)) * 16).toFixed(1)}px)`;
 
-  const capIn = smoothstep(beat.start + 0.25, beat.start + 0.7, t);
+  const capIn = smoothstep(beat.start + 0.3, beat.start + 0.85, t);
   const capVis = capIn * fadeOut;
   captionTextEl.innerHTML = beat.caption;
   captionCard.style.opacity = capVis.toFixed(3);
-  captionCard.style.transform = `translateY(${((1 - easeOutCubic(capIn)) * 22).toFixed(1)}px)`;
+  captionCard.style.transform = `translateY(${((1 - easeOutCubic(capIn)) * 20).toFixed(1)}px)`;
 
   if (beat.subPill) {
-    const spIn = smoothstep(beat.subPill.appearAt, beat.subPill.appearAt + 0.45, t);
+    const spStart = beat.start + beat.subPill.offset;
+    const spIn = smoothstep(spStart, spStart + 0.5, t);
     const spVis = spIn * fadeOut;
     subPillEl.textContent = beat.subPill.text;
     subPillEl.style.opacity = spVis.toFixed(3);
-    subPillEl.style.transform = `translateY(${((1 - easeOutCubic(spIn)) * 14).toFixed(1)}px)`;
+    subPillEl.style.transform = `translateY(${((1 - easeOutCubic(spIn)) * 12).toFixed(1)}px)`;
   } else {
     subPillEl.style.opacity = '0';
   }
 
-  // Ending teaser for Part 2
-  const footerVis = smoothstep(18.0, 18.7, t);
-  footerNoteEl.textContent = 'Part 1 of 3 · Up next: Voltage vs. Current →';
-  footerNoteEl.style.opacity = footerVis.toFixed(3);
+  // Final Beat 16 Summary Cards (staggered entrance!)
+  if (t >= 112.5) {
+    const localR = t - 112.5;
+    summaryOverlayEl.style.opacity = smoothstep(0.2, 0.7, localR).toFixed(3);
+    sumItems.forEach((item, idx) => {
+      const p = smoothstep(0.35 + idx * 0.75, 0.95 + idx * 0.75, localR);
+      item.style.opacity = p.toFixed(3);
+      item.style.transform = `translateY(${((1 - easeOutCubic(p)) * 24).toFixed(1)}px)`;
+    });
+    const fVis = smoothstep(3.8, 4.6, localR);
+    footerNoteEl.textContent = 'Thanks for watching · Electricity 101';
+    footerNoteEl.style.opacity = fVis.toFixed(3);
+  } else {
+    summaryOverlayEl.style.opacity = '0';
+    footerNoteEl.style.opacity = '0';
+  }
 
-  // Render 3D-tracked callouts & crisp SVG leader lines (clamped cleanly inside hero safe bounds!)
+  // Render 3D-tracked callouts & crisp SVG leader lines
   let svgHtml = '';
   for (let i = 0; i < calloutEls.length; i++) {
     const el = calloutEls[i];
@@ -904,8 +605,8 @@ function updateOverlays(t, activeCallouts) {
       continue;
     }
     const anchor = projectToScreen(c.worldPos);
-    const lx = clamp(anchor.x + c.offsetX, 220, WIDTH - 220);
-    const ly = clamp(anchor.y + c.offsetY, 415, 1255);
+    const lx = clamp(anchor.x + c.offsetX, 235, WIDTH - 235);
+    const ly = clamp(anchor.y + c.offsetY, 405, 1255);
 
     el.className = `callout ${c.theme}`;
     el.querySelector('.callout-label').textContent = c.label;
@@ -914,13 +615,17 @@ function updateOverlays(t, activeCallouts) {
     el.style.opacity = c.opacity.toFixed(3);
 
     const strokeColor =
-      c.theme === 'coral' ? '#fb7185' : c.theme === 'gold' ? '#fbbf24' : '#38bdf8';
+      c.theme === 'coral' ? '#fb7185'
+      : c.theme === 'gold' ? '#fbbf24'
+      : c.theme === 'green' ? '#4ade80'
+      : '#38bdf8';
+
     svgHtml += `
       <g opacity="${c.opacity.toFixed(3)}">
         <line x1="${anchor.x.toFixed(1)}" y1="${anchor.y.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}"
               stroke="${strokeColor}" stroke-width="2.5" stroke-dasharray="6 6" opacity="0.85" />
-        <circle cx="${anchor.x.toFixed(1)}" cy="${anchor.y.toFixed(1)}" r="6.5" fill="${strokeColor}" />
-        <circle cx="${anchor.x.toFixed(1)}" cy="${anchor.y.toFixed(1)}" r="13" fill="none" stroke="${strokeColor}" stroke-width="2" opacity="0.45" />
+        <circle cx="${anchor.x.toFixed(1)}" cy="${anchor.y.toFixed(1)}" r="6" fill="${strokeColor}" />
+        <circle cx="${anchor.x.toFixed(1)}" cy="${anchor.y.toFixed(1)}" r="12" fill="none" stroke="${strokeColor}" stroke-width="2" opacity="0.45" />
       </g>
     `;
   }
@@ -928,31 +633,51 @@ function updateOverlays(t, activeCallouts) {
 }
 
 // ===========================================================================
-// Deterministic Master Timeline: window.renderAtTime(t)
+// Master Deterministic 2-Minute Timeline
 // ===========================================================================
+function hideAllScenes() {
+  atomGroup.visible = false;
+  wireSectionGroup.visible = false;
+  circuitGroup.visible = false;
+  voltageCompareScene.group.visible = false;
+  resistanceScene.group.visible = false;
+  conductorInsulatorScene.group.visible = false;
+  switchScene.group.visible = false;
+  seriesScene.group.visible = false;
+  parallelScene.group.visible = false;
+  shortCircuitScene.group.visible = false;
+  dcAcScene.group.visible = false;
+  generatorScene.group.visible = false;
+  powerGridScene.group.visible = false;
+}
+
 function updateScene(t) {
   const activeCallouts = [];
+  hideAllScenes();
+
+  const camPos = new THREE.Vector3(0, 0.8, 13.0);
+  const camLook = new THREE.Vector3(0, 0.2, 0);
 
   // -------------------------------------------------------------------------
-  // BEAT 1: 3D COPPER ATOM (0.0s – 5.0s)
+  // BEAT 1 (0.0 – 7.5s): 3D COPPER ATOM
   // -------------------------------------------------------------------------
-  const atomVis = 1 - smoothstep(4.35, 4.95, t);
-  atomGroup.visible = atomVis > 0.005;
-
-  if (atomGroup.visible) {
-    const atomScale = lerp(0.86, 1.0, easeOutCubic(clamp(t / 1.1, 0, 1))) * lerp(1.0, 0.25, smoothstep(4.35, 4.95, t));
-    atomGroup.scale.setScalar(atomScale);
+  if (t < 7.5) {
+    const localT = t;
+    atomGroup.visible = true;
+    const scaleIn = lerp(0.86, 1.0, easeOutCubic(clamp(localT / 1.2, 0, 1)));
+    const scaleOut = lerp(1.0, 0.35, smoothstep(6.8, 7.5, localT));
+    atomGroup.scale.setScalar(scaleIn * scaleOut);
     atomGroup.position.set(0, 0.42, 0);
-    atomGroup.rotation.y = t * 0.28;
-    atomGroup.rotation.x = Math.sin(t * 0.5) * 0.08;
+    atomGroup.rotation.y = localT * 0.19;
+    atomGroup.rotation.x = Math.sin(localT * 0.34) * 0.08;
 
-    nucleusGroup.rotation.y = -t * 0.55;
-    nucleusGroup.rotation.x = t * 0.35;
+    nucleusGroup.rotation.y = -localT * 0.36;
+    nucleusGroup.rotation.x = localT * 0.24;
 
-    let trackedElectronWorld = new THREE.Vector3();
+    const trackedElectronWorld = new THREE.Vector3();
     for (let i = 0; i < atomElectrons.length; i++) {
       const ae = atomElectrons[i];
-      const ang = ae.baseAngle + t * ae.speed;
+      const ang = ae.baseAngle + localT * ae.speed;
       ae.eMesh.position.set(Math.cos(ang) * ae.radius, Math.sin(ang) * ae.radius, 0);
       ae.trail.rotation.z = ang;
       if (i === 2) {
@@ -961,56 +686,38 @@ function updateScene(t) {
       }
     }
 
-    if (t < 4.7) {
-      const nucOp = smoothstep(1.1, 1.65, t) * (1 - smoothstep(4.2, 4.65, t));
-      activeCallouts.push({
-        worldPos: new THREE.Vector3(0, 0.42, 0.42),
-        offsetX: -245,
-        offsetY: -225,
-        label: 'Nucleus (+)',
-        theme: 'coral',
-        opacity: nucOp,
-      });
+    const u = easeInOutCubic(localT / 7.5);
+    camPos.set(lerp(-0.35, 0.30, u), lerp(0.55, 0.38, u), lerp(11.4, 9.8, u));
+    camLook.set(0, 0.12, 0);
 
-      const elecOp = smoothstep(1.9, 2.45, t) * (1 - smoothstep(4.2, 4.65, t));
-      activeCallouts.push({
-        worldPos: trackedElectronWorld,
-        offsetX: 165,
-        offsetY: 160,
-        label: 'Electrons (−)',
-        theme: 'cyan',
-        opacity: elecOp,
-      });
-    }
+    const nucOp = smoothstep(1.4, 2.1, localT) * (1 - smoothstep(6.6, 7.2, localT));
+    const elecOp = smoothstep(2.4, 3.1, localT) * (1 - smoothstep(6.6, 7.2, localT));
+    activeCallouts.push({ worldPos: new THREE.Vector3(0, 0.42, 0.42), offsetX: -245, offsetY: -225, label: 'Nucleus (+)', theme: 'coral', opacity: nucOp });
+    activeCallouts.push({ worldPos: trackedElectronWorld, offsetX: 165, offsetY: 160, label: 'Electrons (−)', theme: 'cyan', opacity: elecOp });
   }
 
   // -------------------------------------------------------------------------
-  // BEAT 2: INSIDE A COPPER WIRE (4.5s – 10.0s)
+  // BEAT 2 (7.5 – 15.0s): CUTAWAY COPPER WIRE
   // -------------------------------------------------------------------------
-  const wireIn = smoothstep(4.55, 5.25, t);
-  const wireOut = 1 - smoothstep(9.35, 9.95, t);
-  const wireVis = wireIn * wireOut;
-  wireSectionGroup.visible = wireVis > 0.005;
-
-  if (wireSectionGroup.visible) {
-    const s = lerp(0.52, 0.74, easeOutCubic(wireIn)) * lerp(1.0, 0.42, smoothstep(9.35, 9.95, t));
+  else if (t < 15.0) {
+    const localT = t - 7.5;
+    wireSectionGroup.visible = true;
+    const s = lerp(0.54, 0.74, easeOutCubic(clamp(localT / 0.85, 0, 1))) * lerp(1.0, 0.48, smoothstep(6.8, 7.5, localT));
     wireSectionGroup.scale.setScalar(s);
     wireSectionGroup.position.set(0, 0.48, 0);
-    wireSectionGroup.rotation.y = lerp(-0.24, 0.18, smoothstep(4.8, 9.6, t));
-    wireSectionGroup.rotation.x = 0.14 + Math.sin(t * 0.7) * 0.03;
+    wireSectionGroup.rotation.y = lerp(-0.24, 0.18, easeInOutCubic(localT / 7.5));
+    wireSectionGroup.rotation.x = 0.14 + Math.sin(localT * 0.45) * 0.03;
     wireSectionGroup.rotation.z = -0.08;
 
-    // Gentle thermal vibration of copper atom lattice
     for (const ion of copperIons) {
       ion.mesh.position.set(
-        ion.base.x + Math.sin(t * 5.0 + ion.phase) * 0.025,
-        ion.base.y + Math.cos(t * 5.6 + ion.phase) * 0.025,
-        ion.base.z + Math.sin(t * 4.7 + ion.phase * 1.3) * 0.025
+        ion.base.x + Math.sin(t * 3.5 + ion.phase) * 0.022,
+        ion.base.y + Math.cos(t * 3.9 + ion.phase) * 0.022,
+        ion.base.z + Math.sin(t * 3.2 + ion.phase * 1.3) * 0.022
       );
     }
 
-    // Free electrons bouncing randomly in all directions (no net drift)
-    let heroFreeElecPos = new THREE.Vector3();
+    const heroFreeElecPos = new THREE.Vector3();
     for (let i = 0; i < freeElectrons.length; i++) {
       const fe = freeElectrons[i];
       const x = clamp(fe.bx + Math.sin(t * fe.fx + fe.px) * fe.ax, -3.3, 3.3);
@@ -1023,206 +730,241 @@ function updateScene(t) {
       }
     }
 
-    const lblOp = smoothstep(5.5, 6.1, t) * (1 - smoothstep(9.1, 9.5, t));
+    const u = easeInOutCubic(localT / 7.5);
+    camPos.set(lerp(-0.45, 0.45, u), lerp(0.55, 0.42, u), lerp(11.2, 10.0, u));
+    camLook.set(0, 0.15, 0);
+
+    const lblOp = smoothstep(0.8, 1.5, localT) * (1 - smoothstep(6.6, 7.2, localT));
     const sampleIonWorld = new THREE.Vector3();
     copperIons[2].mesh.updateWorldMatrix(true, false);
     copperIons[2].mesh.getWorldPosition(sampleIonWorld);
-
-    activeCallouts.push({
-      worldPos: sampleIonWorld,
-      offsetX: -75,
-      offsetY: -245,
-      label: 'Copper Atoms',
-      theme: 'coral',
-      opacity: lblOp,
-    });
-    activeCallouts.push({
-      worldPos: heroFreeElecPos,
-      offsetX: 60,
-      offsetY: 245,
-      label: 'Free Electrons (−)',
-      theme: 'cyan',
-      opacity: lblOp,
-    });
+    activeCallouts.push({ worldPos: sampleIonWorld, offsetX: -75, offsetY: -245, label: 'Copper Atoms', theme: 'coral', opacity: lblOp });
+    activeCallouts.push({ worldPos: heroFreeElecPos, offsetX: 60, offsetY: 245, label: 'Free Electrons (−)', theme: 'cyan', opacity: lblOp });
   }
 
   // -------------------------------------------------------------------------
-  // BEATS 3 & 4: COMPLETE 3D CIRCUIT — BATTERY + BULB (9.5s – 20.0s)
+  // BEATS 3 & 4 (15.0 – 30.0s): ADD A BATTERY + POWERING A LIGHT BULB
   // -------------------------------------------------------------------------
-  const circuitIn = smoothstep(9.55, 10.35, t);
-  circuitGroup.visible = circuitIn > 0.005;
-
-  if (circuitGroup.visible) {
-    const cs = lerp(0.75, 0.96, easeOutCubic(circuitIn));
+  else if (t < 30.0) {
+    const localT = t - 15.0; // 0..15s
+    circuitGroup.visible = true;
+    const cs = lerp(0.76, 0.96, easeOutCubic(clamp(localT / 0.85, 0, 1))) * lerp(1.0, 0.85, smoothstep(14.3, 15.0, localT));
     circuitGroup.scale.setScalar(cs);
     circuitGroup.position.set(-0.34, 0.72, 0);
-
-    // Subtle rotation to keep 3D depth dynamic
-    const orbitYaw = lerp(-0.18, 0.14, easeInOutCubic(clamp((t - 9.8) / 10.2, 0, 1)));
-    circuitGroup.rotation.y = orbitYaw;
+    circuitGroup.rotation.y = lerp(-0.18, 0.14, easeInOutCubic(localT / 15.0));
     circuitGroup.rotation.x = 0.11;
 
-    // Battery switches ON smoothly at t = 10.9s
-    const powerOn = smoothstep(10.85, 11.75, t);
-    const pulseWave = Math.sin(t * 6.0) * 0.5 + 0.5;
-    plusRingMat.opacity = powerOn * (0.45 + 0.45 * pulseWave);
-    minusRingMat.opacity = powerOn * (0.45 + 0.45 * pulseWave);
-    plusRing.scale.setScalar(1.0 + 0.16 * pulseWave * powerOn);
-    minusRing.scale.setScalar(1.0 + 0.16 * pulseWave * powerOn);
+    // Battery switches ON smoothly at localT = 1.6s (t = 16.6s)
+    const powerOn = smoothstep(1.5, 2.6, localT);
+    heroBatt.setPulse(powerOn, t);
+    chevronMat.opacity = smoothstep(2.1, 3.0, localT) * (1 - smoothstep(7.8, 8.6, localT)) * 0.72;
+    heroLowerWire.coreMat.opacity = lerp(0.08, 0.34, powerOn);
+    heroUpperWire.coreMat.opacity = lerp(0.08, 0.34, powerOn);
 
-    // Directional flow chevrons fade in once battery pushes
-    chevronMat.opacity = smoothstep(11.3, 12.1, t) * (1 - smoothstep(15.2, 16.0, t)) * 0.72;
-    innerWireCoreMat.opacity = lerp(0.08, 0.35, powerOn);
-
-    // Exact integral of velocity v(t) so electron motion is silky-smooth with zero jumps!
-    const flowTime = Math.max(0, t - 10.9);
-    const flowSpeed = 0.145;
-    const rampDur = 1.1;
-    const distance =
-      flowTime < rampDur
-        ? (0.5 * flowSpeed * flowTime * flowTime) / rampDur
-        : 0.5 * flowSpeed * rampDur + flowSpeed * (flowTime - rampDur);
+    // 1/3 slower, super readable electron flow speed!
+    const flowTime = Math.max(0, localT - 1.6);
+    const flowSpeed = 0.098;
+    const rampDur = 1.4;
+    const distance = flowTime < rampDur
+      ? (0.5 * flowSpeed * flowTime * flowTime) / rampDur
+      : 0.5 * flowSpeed * rampDur + flowSpeed * (flowTime - rampDur);
 
     for (const ce of circuitElectrons) {
       const u = (ce.u0 + distance) % 1.0;
       const p = fullElectronCurve.getPointAt(u);
-
-      // Hide electrons while passing inside the opaque battery core
-      const insideBattery = p.x < -1.45 && p.y > -1.42 && p.y < 0.92;
-      ce.mesh.visible = !insideBattery;
-
-      const jitterAmt = (1 - powerOn) * 0.045;
+      const inside = p.x < -1.45 && p.y > -1.42 && p.y < 0.92;
+      ce.mesh.visible = !inside;
+      const jitterAmt = (1 - powerOn) * 0.04;
       ce.mesh.position.set(
-        p.x + Math.sin(t * 7.5 + ce.jitterSeed) * jitterAmt,
-        p.y + Math.cos(t * 8.1 + ce.jitterSeed) * jitterAmt,
-        p.z + Math.sin(t * 6.8 + ce.jitterSeed) * jitterAmt
+        p.x + Math.sin(t * 5.2 + ce.jitterSeed) * jitterAmt,
+        p.y + Math.cos(t * 5.6 + ce.jitterSeed) * jitterAmt,
+        p.z + Math.sin(t * 4.8 + ce.jitterSeed) * jitterAmt
       );
-
       ce.mesh.userData.spriteMat.opacity = lerp(0.75, 1.0, powerOn);
     }
 
-    // Light Bulb Filament Heating & Glow (ramps up dramatically from 13.8s -> 16.6s!)
-    const heat = easeInOutCubic(clamp((t - 13.8) / 2.6, 0, 1));
-    const flicker = 1.0 + Math.sin(t * 11.0) * 0.025 * heat;
+    // Bulb heats up smoothly between localT = 6.2s and 9.8s (t = 21.2s -> 24.8s)
+    const heat = easeInOutCubic(clamp((localT - 6.2) / 3.4, 0, 1));
+    heroBulb.setHeat(heat, t);
 
-    const coldCol = new THREE.Color(0x64748b);
-    const hotCol = new THREE.Color(0xfff5d6);
-    filamentMat.color.copy(coldCol).lerp(hotCol, heat);
-
-    const emberCol = new THREE.Color(0xff5a00);
-    const incandCol = new THREE.Color(0xffcf66);
-    filamentMat.emissive.copy(emberCol).lerp(incandCol, smoothstep(0.25, 1.0, heat));
-    filamentMat.emissiveIntensity = heat * 5.2 * flicker;
-
-    // Keep inner glow warm & crisp so the glowing tungsten coil stays readable inside the halo
-    bulbInnerGlowMat.opacity = heat * 0.72 * flicker;
-    bulbInnerGlow.scale.setScalar(lerp(1.0, 2.35, heat) * flicker);
-    bulbOuterGlowMat.opacity = heat * 0.52 * flicker;
-    bulbOuterGlow.scale.setScalar(lerp(2.2, 5.6, heat) * flicker);
-    bulbLight.intensity = heat * 20.0 * flicker;
-    bulbGlassMat.opacity = lerp(0.20, 0.27, heat);
-
-    for (const sp of sparkParticles) {
-      const a = sp.angle + t * sp.speed;
-      const r = sp.radius * (0.8 + 0.35 * Math.sin(t * 2.2 + sp.phase));
-      sp.sprite.position.set(
-        Math.cos(a) * r,
-        sp.yBase + Math.sin(t * 1.9 + sp.phase) * 0.22,
-        Math.sin(a) * r * 0.6
-      );
-      sp.mat.opacity = heat * (0.24 + 0.28 * Math.sin(t * 4.5 + sp.phase));
+    if (localT < 7.5) {
+      const u = easeInOutCubic(localT / 7.5);
+      camPos.set(lerp(-0.2, 0.15, u), lerp(1.15, 0.95, u), lerp(14.8, 13.8, u));
+      camLook.set(0.0, 0.22, 0);
+    } else {
+      const u = easeInOutCubic((localT - 7.5) / 7.5);
+      camPos.set(lerp(0.15, 0.85, u), lerp(0.95, 0.82, u), lerp(13.8, 11.4, u));
+      camLook.set(lerp(0.0, 0.48, u), lerp(0.22, 0.35, u), 0);
     }
 
     circuitGroup.updateWorldMatrix(true, true);
-
-    if (t >= 10.6 && t < 15.0) {
-      const op3 = smoothstep(10.8, 11.4, t) * (1 - smoothstep(14.3, 14.8, t));
-      const plusWorld = new THREE.Vector3(0, 1.35, 0).applyMatrix4(batteryGroup.matrixWorld);
-      const minusWorld = new THREE.Vector3(0, -1.25, 0).applyMatrix4(batteryGroup.matrixWorld);
-
-      activeCallouts.push({
-        worldPos: plusWorld,
-        offsetX: 165,
-        offsetY: -120,
-        label: '+ Attracts',
-        theme: 'coral',
-        opacity: op3,
-      });
-      activeCallouts.push({
-        worldPos: minusWorld,
-        offsetX: 190,
-        offsetY: 110,
-        label: '− Pushes Electrons',
-        theme: 'cyan',
-        opacity: op3,
-      });
-    }
-
-    if (t >= 15.0) {
-      const op4 = smoothstep(15.2, 15.9, t);
-      const filWorld = new THREE.Vector3(0, 1.05, 0.1).applyMatrix4(bulbGroup.matrixWorld);
+    if (localT < 7.5) {
+      const op3 = smoothstep(1.2, 2.0, localT) * (1 - smoothstep(6.7, 7.3, localT));
+      const plusWorld = new THREE.Vector3(0, 1.35, 0).applyMatrix4(heroBatt.group.matrixWorld);
+      const minusWorld = new THREE.Vector3(0, -1.25, 0).applyMatrix4(heroBatt.group.matrixWorld);
+      activeCallouts.push({ worldPos: plusWorld, offsetX: 165, offsetY: -120, label: '+ Attracts', theme: 'coral', opacity: op3 });
+      activeCallouts.push({ worldPos: minusWorld, offsetX: 190, offsetY: 110, label: '− Pushes Electrons', theme: 'cyan', opacity: op3 });
+    } else {
+      const op4 = smoothstep(8.0, 8.8, localT) * (1 - smoothstep(14.2, 14.8, localT));
+      const filWorld = new THREE.Vector3(0, 1.05, 0.1).applyMatrix4(heroBulb.group.matrixWorld);
       const lowWireWorld = new THREE.Vector3(-0.35, -2.08, 0).applyMatrix4(circuitGroup.matrixWorld);
-
-      activeCallouts.push({
-        worldPos: filWorld,
-        offsetX: -185,
-        offsetY: -225,
-        label: 'Hot Filament Glows',
-        theme: 'gold',
-        opacity: op4,
-      });
-      activeCallouts.push({
-        worldPos: lowWireWorld,
-        offsetX: 15,
-        offsetY: -115,
-        label: 'Electric Current',
-        theme: 'cyan',
-        opacity: op4,
-      });
+      activeCallouts.push({ worldPos: filWorld, offsetX: -185, offsetY: -225, label: 'Hot Filament Glows', theme: 'gold', opacity: op4 });
+      activeCallouts.push({ worldPos: lowWireWorld, offsetX: 15, offsetY: -115, label: 'Electric Current', theme: 'cyan', opacity: op4 });
     }
   }
 
   // -------------------------------------------------------------------------
-  // Smooth 3D Camera Choreography Across All 20 Seconds (9:16 Safe Framing!)
+  // BEAT 5 (30.0 – 37.5s): VOLTAGE VS CURRENT (1.5V vs 3.0V Stacked)
   // -------------------------------------------------------------------------
-  const camPos = new THREE.Vector3();
-  const camLook = new THREE.Vector3();
+  else if (t < 37.5) {
+    const localT = t - 30.0;
+    voltageCompareScene.group.visible = true;
+    const s = lerp(0.84, 1.0, easeOutCubic(clamp(localT / 0.7, 0, 1)));
+    voltageCompareScene.group.scale.setScalar(s);
+    voltageCompareScene.group.position.set(0, 0.35, 0);
+    camPos.set(0, 0.65, 14.8);
+    camLook.set(0, 0.18, 0);
+    voltageCompareScene.update(t, localT, activeCallouts);
+  }
 
-  if (t < 4.8) {
-    // Beat 1: Clean full-atom framing well between headline and caption
-    const u = easeInOutCubic(t / 4.8);
-    camPos.set(lerp(-0.35, 0.3, u), lerp(0.55, 0.38, u), lerp(11.4, 9.8, u));
-    camLook.set(0, 0.12, 0);
-  } else if (t < 9.8) {
-    // Beat 2: Full cutaway copper wire with end rings + lattice clearly visible
-    const u = easeInOutCubic((t - 4.8) / 5.0);
-    camPos.set(lerp(-0.45, 0.45, u), lerp(0.55, 0.42, u), lerp(11.2, 10.0, u));
-    camLook.set(0, 0.15, 0);
-  } else if (t < 14.8) {
-    // Beat 3: Full 3D Circuit framed cleanly with generous left/right/bottom margins
-    const u = easeInOutCubic((t - 9.8) / 5.0);
-    camPos.set(lerp(-0.2, 0.15, u), lerp(1.15, 0.95, u), lerp(14.8, 13.8, u));
-    camLook.set(0.0, 0.22, 0);
-  } else {
-    // Beat 4: Smooth push-in toward glowing Light Bulb while keeping flowing circuit framed
-    const u = easeInOutCubic((t - 14.8) / 5.2);
-    camPos.set(lerp(0.15, 0.85, u), lerp(0.95, 0.82, u), lerp(13.8, 11.4, u));
-    camLook.set(lerp(0.0, 0.48, u), lerp(0.22, 0.35, u), 0);
+  // -------------------------------------------------------------------------
+  // BEAT 6 (37.5 – 45.0s): WHAT IS RESISTANCE? (Resistor Bottleneck)
+  // -------------------------------------------------------------------------
+  else if (t < 45.0) {
+    const localT = t - 37.5;
+    resistanceScene.group.visible = true;
+    const s = lerp(0.82, 0.92, easeOutCubic(clamp(localT / 0.7, 0, 1)));
+    resistanceScene.group.scale.setScalar(s);
+    const u = easeInOutCubic(localT / 7.5);
+    camPos.set(lerp(-0.4, 0.4, u), 0.75, lerp(11.8, 10.6, u));
+    camLook.set(0, 0.25, 0);
+    resistanceScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 7 (45.0 – 52.5s): CONDUCTORS VS INSULATORS
+  // -------------------------------------------------------------------------
+  else if (t < 52.5) {
+    const localT = t - 45.0;
+    conductorInsulatorScene.group.visible = true;
+    const s = lerp(0.80, 0.90, easeOutCubic(clamp(localT / 0.7, 0, 1)));
+    conductorInsulatorScene.group.scale.setScalar(s);
+    conductorInsulatorScene.group.position.set(0, 0.38, 0);
+    camPos.set(0, 0.65, 13.6);
+    camLook.set(0, 0.20, 0);
+    conductorInsulatorScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 8 (52.5 – 60.0s): OPEN VS CLOSED CIRCUIT (Toggle Switch)
+  // -------------------------------------------------------------------------
+  else if (t < 60.0) {
+    const localT = t - 52.5;
+    switchScene.group.visible = true;
+    camPos.set(0, 1.05, 14.2);
+    camLook.set(0, 0.22, 0);
+    switchScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 9 (60.0 – 67.5s): SERIES CIRCUIT
+  // -------------------------------------------------------------------------
+  else if (t < 67.5) {
+    const localT = t - 60.0;
+    seriesScene.group.visible = true;
+    camPos.set(0, 1.0, 14.6);
+    camLook.set(0.05, 0.25, 0);
+    seriesScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 10 (67.5 – 75.0s): PARALLEL CIRCUIT
+  // -------------------------------------------------------------------------
+  else if (t < 75.0) {
+    const localT = t - 67.5;
+    parallelScene.group.visible = true;
+    camPos.set(0, 1.0, 14.8);
+    camLook.set(0.05, 0.25, 0);
+    parallelScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 11 (75.0 – 82.5s): SHORT CIRCUIT DANGER
+  // -------------------------------------------------------------------------
+  else if (t < 82.5) {
+    const localT = t - 75.0;
+    shortCircuitScene.group.visible = true;
+    camPos.set(0, 1.0, 14.2);
+    camLook.set(0, 0.22, 0);
+    shortCircuitScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEATS 12 & 13 (82.5 – 97.5s): DC vs AC
+  // -------------------------------------------------------------------------
+  else if (t < 97.5) {
+    const isAC = t >= 90.0;
+    const localT = isAC ? t - 90.0 : t - 82.5;
+    dcAcScene.group.visible = true;
+    camPos.set(0, 1.05, 15.0);
+    camLook.set(0.05, 0.35, 0);
+    dcAcScene.update(t, localT, isAC, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 14 (97.5 – 105.0s): SPINNING MAGNET GENERATOR
+  // -------------------------------------------------------------------------
+  else if (t < 105.0) {
+    const localT = t - 97.5;
+    generatorScene.group.visible = true;
+    const u = easeInOutCubic(localT / 7.5);
+    camPos.set(lerp(-0.4, 0.4, u), 0.78, lerp(15.8, 14.6, u));
+    camLook.set(0, -0.15, 0);
+    generatorScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 15 (105.0 – 112.5s): POWER PLANT TO YOUR HOME DIORAMA
+  // -------------------------------------------------------------------------
+  else if (t < 112.5) {
+    const localT = t - 105.0;
+    powerGridScene.group.visible = true;
+    const u = easeInOutCubic(localT / 7.5);
+    camPos.set(lerp(-0.4, 0.4, u), 1.35, lerp(18.2, 16.8, u));
+    camLook.set(0, 0.05, 0);
+    powerGridScene.update(t, localT, activeCallouts);
+  }
+
+  // -------------------------------------------------------------------------
+  // BEAT 16 (112.5 – 120.0s): GRAND FINALE RECAP (Ambient Glowing Atom + Cards)
+  // -------------------------------------------------------------------------
+  else {
+    const localT = t - 112.5;
+    atomGroup.visible = true;
+    atomGroup.scale.setScalar(1.32);
+    atomGroup.position.set(0, 0.4, -2.5);
+    atomGroup.rotation.y = localT * 0.22;
+    atomGroup.rotation.x = 0.15;
+    nucleusGroup.rotation.y = -localT * 0.3;
+    for (const ae of atomElectrons) {
+      const ang = ae.baseAngle + localT * ae.speed;
+      ae.eMesh.position.set(Math.cos(ang) * ae.radius, Math.sin(ang) * ae.radius, 0);
+      ae.trail.rotation.z = ang;
+    }
+    camPos.set(0, 0.4, 10.5);
+    camLook.set(0, 0.2, 0);
   }
 
   camera.position.copy(camPos);
   camera.lookAt(camLook);
   camera.updateMatrixWorld();
 
-  // Update DOM Typography & Projected Callouts
   updateOverlays(t, activeCallouts);
 }
 
-// Deterministic entry point called by scripts/render.mjs
 window.renderAtTime = (t) => {
   updateScene(t);
   renderer.render(scene, camera);
 };
 
-// Initial frame for instant preview
 window.renderAtTime(0);

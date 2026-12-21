@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
-  <title>How Electricity Works — Part 1</title>
+  <title>How Electricity Works — Complete Beginner's Guide (2 min)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -26,7 +26,7 @@
       width: 1080px;
       height: 1920px;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 46%, #111d36 0%, #080d1a 56%, #04070e 100%);
+      background: radial-gradient(circle at 50% 45%, #111d36 0%, #080d1a 56%, #04070e 100%);
     }
 
     #gl-canvas {
@@ -37,16 +37,14 @@
       display: block;
     }
 
-    /* Subtle vignette for cinematic focus */
     #vignette {
       position: absolute;
       inset: 0;
       pointer-events: none;
       background:
-        linear-gradient(180deg, rgba(4, 7, 14, 0.72) 0%, rgba(4, 7, 14, 0.0) 20%, rgba(4, 7, 14, 0.0) 72%, rgba(4, 7, 14, 0.85) 100%);
+        linear-gradient(180deg, rgba(4, 7, 14, 0.72) 0%, rgba(4, 7, 14, 0.0) 19%, rgba(4, 7, 14, 0.0) 72%, rgba(4, 7, 14, 0.86) 100%);
     }
 
-    /* SVG overlay for crisp 3D-tracked leader lines */
     #leader-svg {
       position: absolute;
       inset: 0;
@@ -55,16 +53,16 @@
       pointer-events: none;
     }
 
-    /* Top bar: chapter badge + thin progress bar (safe below top Shorts chrome) */
+    /* Top bar: dynamic chapter badge + smooth progress bar */
     #top-bar {
       position: absolute;
-      top: 96px;
-      left: 84px;
-      right: 84px;
+      top: 94px;
+      left: 80px;
+      right: 80px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 24px;
+      gap: 22px;
       z-index: 10;
     }
 
@@ -74,13 +72,14 @@
       gap: 12px;
       padding: 10px 22px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(56, 189, 248, 0.32);
-      font-size: 21px;
+      background: rgba(15, 23, 42, 0.76);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      font-size: 20px;
       font-weight: 700;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.11em;
       text-transform: uppercase;
       color: #bae6fd;
+      white-space: nowrap;
     }
 
     .series-dot {
@@ -103,33 +102,33 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #fbbf24 100%);
+      background: linear-gradient(90deg, #38bdf8 0%, #818cf8 50%, #fbbf24 100%);
     }
 
-    /* Headline region (upper safe zone) */
+    /* Upper safe headline */
     #headline-wrap {
       position: absolute;
-      top: 174px;
-      left: 64px;
-      right: 64px;
+      top: 172px;
+      left: 56px;
+      right: 56px;
       text-align: center;
       z-index: 10;
     }
 
     #kicker {
-      font-size: 24px;
+      font-size: 23px;
       font-weight: 700;
       letter-spacing: 0.16em;
       text-transform: uppercase;
       color: #38bdf8;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     #headline {
       font-family: 'Inter Display', 'Inter', sans-serif;
-      font-size: 66px;
+      font-size: 62px;
       font-weight: 800;
-      line-height: 1.06;
+      line-height: 1.08;
       letter-spacing: -0.03em;
       color: #ffffff;
       text-shadow: 0 10px 36px rgba(0, 0, 0, 0.65);
@@ -138,34 +137,89 @@
     .hl-cyan { color: #38bdf8; }
     .hl-gold { color: #fbbf24; }
     .hl-coral { color: #fb7185; }
+    .hl-green { color: #4ade80; }
 
-    /* Lower-safe caption region (well above YouTube Shorts bottom overlay) */
+    /* Final summary cards overlay (used cleanly in Beat 16) */
+    #summary-overlay {
+      position: absolute;
+      top: 430px;
+      left: 110px;
+      right: 110px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      z-index: 11;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .summary-item {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 28px 34px;
+      border-radius: 26px;
+      background: rgba(9, 15, 29, 0.86);
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .summary-badge {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .summary-badge.gold { background: rgba(251, 191, 36, 0.16); color: #fbbf24; border: 1.5px solid rgba(251, 191, 36, 0.45); }
+    .summary-badge.cyan { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1.5px solid rgba(56, 189, 248, 0.45); }
+    .summary-badge.coral { background: rgba(251, 113, 133, 0.16); color: #fb7185; border: 1.5px solid rgba(251, 113, 133, 0.45); }
+
+    .summary-copy h3 {
+      font-size: 34px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .summary-copy p {
+      font-size: 27px;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+
+    /* Lower-safe caption zone */
     #caption-wrap {
       position: absolute;
-      bottom: 300px;
-      left: 90px;
-      right: 90px;
+      bottom: 292px;
+      left: 86px;
+      right: 86px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 20px;
+      gap: 18px;
       z-index: 10;
     }
 
     #caption-card {
       width: 100%;
-      padding: 32px 40px;
+      padding: 30px 38px;
       border-radius: 30px;
-      background: rgba(9, 15, 29, 0.84);
+      background: rgba(9, 15, 29, 0.86);
       border: 1.5px solid rgba(148, 163, 184, 0.24);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       text-align: center;
     }
 
     #caption-text {
-      font-size: 38px;
+      font-size: 37px;
       font-weight: 500;
-      line-height: 1.36;
+      line-height: 1.38;
       letter-spacing: -0.01em;
       color: #e2e8f0;
     }
@@ -179,17 +233,18 @@
       display: inline-flex;
       align-items: center;
       gap: 12px;
-      padding: 14px 30px;
+      padding: 14px 28px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1.5px solid rgba(56, 189, 248, 0.4);
-      font-size: 27px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid rgba(56, 189, 248, 0.42);
+      font-size: 26px;
       font-weight: 700;
       color: #e0f2fe;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      text-align: center;
     }
 
-    /* 3D-tracked callout tags */
+    /* 3D-tracked callouts */
     #callouts {
       position: absolute;
       inset: 0;
@@ -203,20 +258,20 @@
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      padding: 12px 22px;
+      padding: 11px 20px;
       border-radius: 16px;
-      background: rgba(8, 14, 28, 0.88);
+      background: rgba(8, 14, 28, 0.9);
       border: 1.5px solid rgba(148, 163, 184, 0.35);
-      font-size: 25px;
+      font-size: 24px;
       font-weight: 700;
       color: #f8fafc;
       white-space: nowrap;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
     }
 
     .callout-dot {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
       flex-shrink: 0;
     }
@@ -230,17 +285,19 @@
     .callout.gold { border-color: rgba(251, 191, 36, 0.65); }
     .callout.gold .callout-dot { background: #fbbf24; box-shadow: 0 0 12px #fbbf24; }
 
-    /* Subtle footer teaser safely inside visible area */
+    .callout.green { border-color: rgba(74, 222, 128, 0.65); }
+    .callout.green .callout-dot { background: #4ade80; box-shadow: 0 0 12px #4ade80; }
+
     #footer-note {
       position: absolute;
-      bottom: 214px;
-      left: 90px;
-      right: 90px;
+      bottom: 210px;
+      left: 86px;
+      right: 86px;
       text-align: center;
       font-size: 24px;
       font-weight: 600;
       letter-spacing: 0.04em;
-      color: rgba(148, 163, 184, 0.9);
+      color: rgba(148, 163, 184, 0.92);
       z-index: 10;
     }
   </style>
@@ -252,13 +309,37 @@
     <svg id="leader-svg" viewBox="0 0 1080 1920"></svg>
 
     <div id="top-bar">
-      <div class="series-pill"><span class="series-dot"></span><span>Electricity 101 · Part 1</span></div>
+      <div class="series-pill"><span class="series-dot"></span><span id="chapter-label">Electricity 101</span></div>
       <div class="progress-track"><div id="progress-fill"></div></div>
     </div>
 
     <div id="headline-wrap">
       <div id="kicker"></div>
       <div id="headline"></div>
+    </div>
+
+    <div id="summary-overlay">
+      <div class="summary-item" id="sum-1">
+        <div class="summary-badge gold">V</div>
+        <div class="summary-copy">
+          <h3>Voltage (Volts)</h3>
+          <p>The electrical push that moves electrons</p>
+        </div>
+      </div>
+      <div class="summary-item" id="sum-2">
+        <div class="summary-badge cyan">A</div>
+        <div class="summary-copy">
+          <h3>Current (Amps)</h3>
+          <p>How fast electrons flow around the loop</p>
+        </div>
+      </div>
+      <div class="summary-item" id="sum-3">
+        <div class="summary-badge coral">Ω</div>
+        <div class="summary-copy">
+          <h3>Resistance (Ohms)</h3>
+          <p>Slows the flow to create heat &amp; light</p>
+        </div>
+      </div>
     </div>
 
     <div id="callouts"></div>

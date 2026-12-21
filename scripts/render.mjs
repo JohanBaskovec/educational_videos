@@ -18,6 +18,7 @@ function parseArgs(argv) {
     keyframes: null, // comma-separated seconds for quick preview PNGs
     previewDir: 'preview',
     crf: 18,
+    resume: false,
   };
   for (let i = 2; i < argv.length; i++) {
     const k = argv[i];
@@ -32,6 +33,7 @@ function parseArgs(argv) {
     else if (k === '--keyframes') { args.keyframes = v.split(',').map(Number); i++; }
     else if (k === '--preview-dir') { args.previewDir = v; i++; }
     else if (k === '--crf') { args.crf = Number(v); i++; }
+    else if (k === '--resume') { args.resume = true; }
   }
   return args;
 }
@@ -154,19 +156,30 @@ async function main() {
 
     const totalFrames = Math.round(args.duration * args.fps);
     const tmpDir = path.resolve(REPO_ROOT, 'tmp_frames');
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (!args.resume) {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
     fs.mkdirSync(tmpDir, { recursive: true });
 
-    const numWorkers = Math.max(1, Math.min(args.workers, totalFrames));
-    console.log(`Rendering ${totalFrames} frames (${args.width}x${args.height} @ ${args.fps}fps) using ${numWorkers} workers...`);
+    // Build exact list of remaining frames so work stays balanced across all workers even when resuming!
+    const missingFrames = [];
+    for (let f = 0; f < totalFrames; f++) {
+      const framePath = path.join(tmpDir, `frame_${String(f).padStart(5, '0')}.jpg`);
+      if (args.resume && fs.existsSync(framePath) && fs.statSync(framePath).size > 5000) {
+        continue;
+      }
+      missingFrames.push(f);
+    }
 
-    let completed = 0;
-    const chunkSize = Math.ceil(totalFrames / numWorkers);
+    const numWorkers = Math.max(1, Math.min(args.workers, Math.max(1, missingFrames.length)));
+    console.log(`Rendering ${missingFrames.length}/${totalFrames} remaining frames (${args.width}x${args.height} @ ${args.fps}fps) using ${numWorkers} workers...`);
+
+    let renderedNow = 0;
+    const chunkSize = Math.ceil(missingFrames.length / numWorkers);
 
     const workerPromises = Array.from({ length: numWorkers }, async (_, workerIdx) => {
-      const startFrame = workerIdx * chunkSize;
-      const endFrame = Math.min(totalFrames, startFrame + chunkSize);
-      if (startFrame >= endFrame) return;
+      const slice = missingFrames.slice(workerIdx * chunkSize, (workerIdx + 1) * chunkSize);
+      if (slice.length === 0) return;
 
       const workerBrowser = await launchBrowser();
       try {
@@ -176,19 +189,28 @@ async function main() {
         await page.goto(url, { waitUntil: 'networkidle0' });
         await page.waitForFunction(() => typeof window.renderAtTime === 'function');
 
-        for (let f = startFrame; f < endFrame; f++) {
+        const cdp = await page.createCDPSession();
+
+        for (const f of slice) {
           const t = f / args.fps;
           await page.evaluate((sec) => window.renderAtTime(sec), t);
+          const { data } = await cdp.send('Page.captureScreenshot', {
+            format: 'jpeg',
+            quality: 93,
+            fromSurface: true,
+            optimizeForSpeed: true,
+          });
           const framePath = path.join(tmpDir, `frame_${String(f).padStart(5, '0')}.jpg`);
-          await page.screenshot({ path: framePath, type: 'jpeg', quality: 95 });
-          completed++;
-          if (completed % 25 === 0 || completed === totalFrames) {
+          fs.writeFileSync(framePath, Buffer.from(data, 'base64'));
+          renderedNow++;
+          if (renderedNow % 100 === 0 || renderedNow === missingFrames.length) {
             const elapsed = (Date.now() - startTime) / 1000;
-            const rate = completed / Math.max(elapsed, 0.01);
-            const eta = (totalFrames - completed) / Math.max(rate, 0.01);
-            console.log(`Progress: ${completed}/${totalFrames} (${((completed / totalFrames) * 100).toFixed(0)}%) | ${rate.toFixed(1)} fps | ETA ${eta.toFixed(0)}s`);
+            const rate = renderedNow / Math.max(elapsed, 0.01);
+            const eta = (missingFrames.length - renderedNow) / Math.max(rate, 0.01);
+            console.log(`Progress: ${renderedNow}/${missingFrames.length} new (${totalFrames - missingFrames.length + renderedNow}/${totalFrames} total) | ${rate.toFixed(1)} fps | ETA ${eta.toFixed(0)}s`);
           }
         }
+        await cdp.detach();
         await page.close();
       } finally {
         await workerBrowser.close();
