@@ -7,10 +7,11 @@ SHADERS_SPV := $(SHADERS_SRC:=.spv)
 
 SRCS := src/main.c src/mesh.c src/vk_engine.c src/hud_cairo.c src/scene.c src/scenes_ch3_5.c
 TARGET := electricity_vk
+MUSIC_TARGET := music_gen
 
 .PHONY: all clean shaders
 
-all: shaders $(TARGET)
+all: shaders $(TARGET) $(MUSIC_TARGET)
 
 shaders: $(SHADERS_SPV)
 
@@ -20,5 +21,8 @@ shaders: $(SHADERS_SPV)
 $(TARGET): $(SRCS) src/math3d.h src/mesh.h src/vk_engine.h src/hud_cairo.h src/scene.h $(SHADERS_SPV)
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 
+$(MUSIC_TARGET): src/music_gen.c
+	$(CC) -std=c11 -O3 -ffast-math -Wall -Wextra src/music_gen.c -o $(MUSIC_TARGET) -lm
+
 clean:
-	rm -f $(TARGET) $(SHADERS_SPV)
+	rm -f $(TARGET) $(MUSIC_TARGET) $(SHADERS_SPV)
