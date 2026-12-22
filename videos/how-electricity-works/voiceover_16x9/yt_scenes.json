@@ -1,0 +1,235 @@
+{
+  "total_dur": 778.22,
+  "scenes": [
+    {
+      "idx": 0,
+      "id": "YT_HOOK",
+      "start": 0.0,
+      "end": 19.48,
+      "dur": 19.48
+    },
+    {
+      "idx": 1,
+      "id": "YT_ATOM",
+      "start": 19.48,
+      "end": 35.54,
+      "dur": 16.06
+    },
+    {
+      "idx": 2,
+      "id": "YT_FREE_WIRE",
+      "start": 35.54,
+      "end": 51.78,
+      "dur": 16.24
+    },
+    {
+      "idx": 3,
+      "id": "YT_COND_INSUL",
+      "start": 51.78,
+      "end": 71.16,
+      "dur": 19.38
+    },
+    {
+      "idx": 4,
+      "id": "YT_MARBLE_SNAIL",
+      "start": 71.16,
+      "end": 96.82,
+      "dur": 25.66
+    },
+    {
+      "idx": 5,
+      "id": "YT_STATIC_LIGHT",
+      "start": 96.82,
+      "end": 134.36,
+      "dur": 37.54
+    },
+    {
+      "idx": 6,
+      "id": "YT_BATTERY",
+      "start": 134.36,
+      "end": 155.75,
+      "dur": 21.39
+    },
+    {
+      "idx": 7,
+      "id": "YT_WATER_ANALOGY",
+      "start": 155.75,
+      "end": 182.95,
+      "dur": 27.2
+    },
+    {
+      "idx": 8,
+      "id": "YT_VOLT_BULB",
+      "start": 182.95,
+      "end": 200.19,
+      "dur": 17.24
+    },
+    {
+      "idx": 9,
+      "id": "YT_BEN_FRANKLIN",
+      "start": 200.19,
+      "end": 225.39,
+      "dur": 25.2
+    },
+    {
+      "idx": 10,
+      "id": "YT_OHMS_LAW",
+      "start": 225.39,
+      "end": 249.65,
+      "dur": 24.26
+    },
+    {
+      "idx": 11,
+      "id": "YT_WATTS",
+      "start": 249.65,
+      "end": 278.07,
+      "dur": 28.42
+    },
+    {
+      "idx": 12,
+      "id": "YT_SWITCH",
+      "start": 278.07,
+      "end": 298.69,
+      "dur": 20.62
+    },
+    {
+      "idx": 13,
+      "id": "YT_SERIES_QUIZ",
+      "start": 298.69,
+      "end": 320.33,
+      "dur": 21.64
+    },
+    {
+      "idx": 14,
+      "id": "YT_PARALLEL_QUIZ",
+      "start": 320.33,
+      "end": 345.03,
+      "dur": 24.7
+    },
+    {
+      "idx": 15,
+      "id": "YT_SHORT_CIRCUIT",
+      "start": 345.03,
+      "end": 362.93,
+      "dur": 17.9
+    },
+    {
+      "idx": 16,
+      "id": "YT_FUSE",
+      "start": 362.93,
+      "end": 385.83,
+      "dur": 22.9
+    },
+    {
+      "idx": 17,
+      "id": "YT_OUTLET_GFCI",
+      "start": 385.83,
+      "end": 433.85,
+      "dur": 48.02
+    },
+    {
+      "idx": 18,
+      "id": "YT_CAPACITOR",
+      "start": 433.85,
+      "end": 465.27,
+      "dur": 31.42
+    },
+    {
+      "idx": 19,
+      "id": "YT_DIODE",
+      "start": 465.27,
+      "end": 482.13,
+      "dur": 16.86
+    },
+    {
+      "idx": 20,
+      "id": "YT_TRANSISTOR",
+      "start": 482.13,
+      "end": 523.13,
+      "dur": 41.0
+    },
+    {
+      "idx": 21,
+      "id": "YT_DC_VS_AC",
+      "start": 523.13,
+      "end": 543.13,
+      "dur": 20.0
+    },
+    {
+      "idx": 22,
+      "id": "YT_CHARGER_SCOPE",
+      "start": 543.13,
+      "end": 591.09,
+      "dur": 47.96
+    },
+    {
+      "idx": 23,
+      "id": "YT_GENERATOR",
+      "start": 591.09,
+      "end": 617.01,
+      "dur": 25.92
+    },
+    {
+      "idx": 24,
+      "id": "YT_MOTOR",
+      "start": 617.01,
+      "end": 636.91,
+      "dur": 19.9
+    },
+    {
+      "idx": 25,
+      "id": "YT_WAR_CURRENTS",
+      "start": 636.91,
+      "end": 671.83,
+      "dur": 34.92
+    },
+    {
+      "idx": 26,
+      "id": "YT_TRANSFORMER",
+      "start": 671.83,
+      "end": 689.21,
+      "dur": 17.38
+    },
+    {
+      "idx": 27,
+      "id": "YT_THREE_PHASE",
+      "start": 689.21,
+      "end": 716.93,
+      "dur": 27.72
+    },
+    {
+      "idx": 28,
+      "id": "YT_BIRD_SAFETY",
+      "start": 716.93,
+      "end": 735.89,
+      "dur": 18.96
+    },
+    {
+      "idx": 29,
+      "id": "YT_SOLAR_PANEL",
+      "start": 735.89,
+      "end": 754.89,
+      "dur": 19.0
+    },
+    {
+      "idx": 30,
+      "id": "YT_RECAP_4",
+      "start": 754.89,
+      "end": 778.22,
+      "dur": 23.33
+    }
+  ],
+  "cues": {
+    "series_reveal": 14.08,
+    "parallel_reveal": 15.08,
+    "batt_recharge": 13.09,
+    "diode_flip": 10.24,
+    "cap_flash": 21.28,
+    "trans_on": 13.32,
+    "trans_and": 27.36,
+    "scope_step1": 10.64,
+    "scope_step2": 17.0,
+    "scope_step3": 24.42,
+    "gfci_part": 25.7
+  }
+}
