@@ -29,9 +29,14 @@ int main(int argc, char **argv) {
     int start_frame = 0;
     int end_frame = -1;
 
+    const char *beat_durs_arg = NULL;
+    int narrated = 0;
+
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) out_path = argv[++i];
         else if (strcmp(argv[i], "--part") == 0 && i + 1 < argc) part = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--beat-durs") == 0 && i + 1 < argc) beat_durs_arg = argv[++i];
+        else if (strcmp(argv[i], "--narrated") == 0) narrated = 1;
         else if (strcmp(argv[i], "--keyframes") == 0 && i + 1 < argc) keyframes_arg = argv[++i];
         else if (strcmp(argv[i], "--preview-dir") == 0 && i + 1 < argc) preview_dir = argv[++i];
         else if (strcmp(argv[i], "--duration") == 0 && i + 1 < argc) duration = (float)atof(argv[++i]);
@@ -44,6 +49,20 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--start-frame") == 0 && i + 1 < argc) start_frame = atoi(argv[++i]);
         else if (strcmp(argv[i], "--end-frame") == 0 && i + 1 < argc) end_frame = atoi(argv[++i]);
     }
+
+    if (beat_durs_arg) {
+        float custom_durs[SC_COUNT];
+        int cnt = 0;
+        char *dup = strdup(beat_durs_arg);
+        char *tok = strtok(dup, ",");
+        while (tok && cnt < SC_COUNT) {
+            custom_durs[cnt++] = (float)atof(tok);
+            tok = strtok(NULL, ",");
+        }
+        free(dup);
+        scene_set_beat_durs(custom_durs, cnt);
+    }
+    scene_set_narrated(narrated);
 
     float part_start = 0.0f, part_dur = 360.0f;
     scene_get_part_range(part, &part_start, &part_dur);

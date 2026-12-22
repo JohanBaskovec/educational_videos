@@ -414,7 +414,7 @@ typedef struct {
     float sub_offset;
 } BeatSpec;
 
-static const BeatSpec BEATS[SC_COUNT] = {
+static BeatSpec BEATS[SC_COUNT] = {
     // 0: 0:00–0:11 (11s)
     { SC_ATOM, 11.0f,
       "WHAT IS <span foreground=\"#38bdf8\">ELECTRICITY</span>?",
@@ -565,17 +565,31 @@ static const BeatSpec BEATS[SC_COUNT] = {
 //   Part 4 (17..21): 65s  Capacitor, Diode, DC, AC, Phone Charger
 //   Part 5 (22..27): 79s  Generator, Electric Motor, Transformer, Power Grid, Birds, 4-Key Recap
 // ---------------------------------------------------------------------------
+static int g_narrated = 0;
+
+void scene_set_beat_durs(const float *durs, int count) {
+    for (int i = 0; i < count && i < SC_COUNT; i++) {
+        if (durs[i] > 0.5f) BEATS[i].dur = durs[i];
+    }
+}
+
+void scene_set_narrated(int enabled) {
+    g_narrated = enabled ? 1 : 0;
+}
+
 void scene_get_part_range(int part, float *out_start, float *out_dur) {
     static const int part_bounds[5][2] = {
-        {  0,  5 }, // Part 1: 73s
+        {  0,  5 }, // Part 1: 73s (or audio-synced)
         {  6, 11 }, // Part 2: 77s
         { 12, 16 }, // Part 3: 66s
         { 17, 21 }, // Part 4: 65s
         { 22, 27 }, // Part 5: 79s
     };
     if (part < 1 || part > 5) {
+        float tot = 0.0f;
+        for (int i = 0; i < SC_COUNT; i++) tot += BEATS[i].dur;
         *out_start = 0.0f;
-        *out_dur = 360.0f;
+        *out_dur = tot;
         return;
     }
     int b0 = part_bounds[part - 1][0];
@@ -746,7 +760,13 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
         float cs = lerpf(0.78f, 0.96f, ease_out_cubic(clampf(hero_lc / 0.95f, 0.0f, 1.0f)));
         float yaw = lerpf(-0.18f, 0.14f, ease_in_out_cubic(clampf(hero_lc / (d_v + d_b), 0.0f, 1.0f)));
         hero_circ_m = m4_trs(v3(-0.34f, 0.72f, 0.0f), v3(0.11f, yaw, 0.0f), v3(cs, cs, cs));
-        hero_heat = ease_in_out_cubic(clampf((hero_lc - (d_v - 1.5f)) / 3.8f, 0.0f, 1.0f));
+        if (g_narrated) {
+            // In narrated mode, ramp filament glow right as narrator describes tungsten heating white-hot!
+            float b_lt = (sid == SC_HERO_BULB) ? lt : -1.0f;
+            hero_heat = (b_lt < 0.0f) ? 0.0f : ease_in_out_cubic(clampf((b_lt - 2.4f) / 6.2f, 0.0f, 1.0f));
+        } else {
+            hero_heat = ease_in_out_cubic(clampf((hero_lc - (d_v - 1.5f)) / 3.8f, 0.0f, 1.0f));
+        }
         light_pos = m4_mul_point(hero_circ_m, v3(1.48f, 0.55f, 0.25f));
         light_int = hero_heat * 20.0f * (1.0f + sinf(t * 9.5f) * 0.025f * hero_heat);
     } else if (sid == SC_VOLTAGE_COMPARE) {
@@ -789,14 +809,15 @@ void scene_render_frame(ElectricityScene *sc, VkEngine *vk, HudCairo *hud, float
     float cap_in = smoothstepf(0.30f, 0.85f, lt);
 
     st.headline_markup = bc->headline;
-    st.caption_markup = bc->caption;
+    st.caption_markup = g_narrated ? NULL : bc->caption;
     st.head_opacity = fade_in * fade_out;
     st.head_slide_y = (1.0f - ease_out_cubic(fade_in)) * 16.0f;
-    st.cap_opacity = cap_in * fade_out;
+    st.cap_opacity = g_narrated ? 0.0f : (cap_in * fade_out);
     st.cap_slide_y = (1.0f - ease_out_cubic(cap_in)) * 20.0f;
 
     if (bc->sub_pill) {
-        float sp_in = smoothstepf(bc->sub_offset, bc->sub_offset + 0.55f, lt);
+        float sub_off = g_narrated ? (beat_dur * 0.48f) : bc->sub_offset;
+        float sp_in = smoothstepf(sub_off, sub_off + 0.55f, lt);
         st.sub_pill_text = bc->sub_pill;
         st.sub_opacity = sp_in * fade_out;
         st.sub_slide_y = (1.0f - ease_out_cubic(sp_in)) * 12.0f;

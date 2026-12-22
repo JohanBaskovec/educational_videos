@@ -107,11 +107,14 @@ void scenes_extended_prepass_light(ElectricityScene *sc, SceneId sid, float t, f
             *out_int = 5.0f + pop * 18.0f;
             break;
         }
-        case SC_INSIDE_BATTERY:
+        case SC_INSIDE_BATTERY: {
+            float sw_t = beat_dur * 0.62f;
+            float rem_t = fmaxf(beat_dur - sw_t, 1.0f);
             *out_pos = v3(2.1f, 0.4f, 0.5f);
-            *out_int = (lt < 8.5f) ? lerpf(15.0f, 3.0f, clampf(lt / 8.5f, 0.0f, 1.0f))
-                                   : lerpf(4.0f, 14.0f, clampf((lt - 8.5f) / 4.5f, 0.0f, 1.0f));
+            *out_int = (lt < sw_t) ? lerpf(15.0f, 3.0f, clampf(lt / sw_t, 0.0f, 1.0f))
+                                   : lerpf(4.0f, 14.0f, clampf((lt - sw_t) / (rem_t * 0.85f), 0.0f, 1.0f));
             break;
+        }
         case SC_CONV_VS_ELECTRON:
             *out_pos = v3(1.45f, 0.9f, 0.4f);
             *out_int = 16.0f;
@@ -292,9 +295,11 @@ void scenes_extended_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Ma
         Mat4 gm = m4_trs(v3(-0.35f, 0.65f, 0.0f), v3(0.10f, lerpf(-0.18f, 0.20f, u), 0.0f), v3(0.84f, 0.84f, 0.84f));
         sc_draw_floor_grid(vk, sc, gm, -2.35f);
 
-        int recharging = (lt >= 8.5f);
-        float charge_lvl = !recharging ? lerpf(0.95f, 0.16f, clampf(lt / 8.5f, 0.0f, 1.0f))
-                                       : lerpf(0.16f, 0.98f, clampf((lt - 8.5f) / 4.8f, 0.0f, 1.0f));
+        float sw_t = beat_dur * 0.62f;
+        float rem_t = fmaxf(beat_dur - sw_t, 1.0f);
+        int recharging = (lt >= sw_t);
+        float charge_lvl = !recharging ? lerpf(0.95f, 0.14f, clampf(lt / sw_t, 0.0f, 1.0f))
+                                       : lerpf(0.14f, 0.98f, clampf((lt - sw_t) / (rem_t * 0.85f), 0.0f, 1.0f));
 
         Mat4 bm = m4_mul(gm, m4_translate(v3(-0.55f, 0.0f, 0.0f)));
         // Sleek metallic obsidian back shell + brushed copper-gold top band (matches Hero Battery!)

@@ -180,6 +180,8 @@ void scenes_extended_prepass_light(ElectricityScene *sc, SceneId sid, float t, f
 void scenes_extended_render(ElectricityScene *sc, VkEngine *vk, HudState *st, Mat4 vp, SceneId sid, float t, float lt, float beat_dur);
 
 // 5-part Reels/TikTok episode helper: part 1..5 returns [start_sec, dur_sec]; part 0 returns full [0, 360]
+void scene_set_beat_durs(const float *durs, int count);
+void scene_set_narrated(int enabled);
 void scene_get_part_range(int part, float *out_start, float *out_dur);
 
 int scene_init(ElectricityScene *sc, VkEngine *vk);
