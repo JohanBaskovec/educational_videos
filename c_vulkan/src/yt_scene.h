@@ -52,20 +52,51 @@ typedef struct {
     // Extra 16:9 widescreen procedural meshes
     int m_water_pipe_glass;   // Glass loop for Water Analogy (left half)
     Vec3 water_loop_pts[14];
-    int m_lightning_bolt;     // Jagged 3D lightning main bolt
-    int m_lightning_branch;   // Secondary lightning branch
+    int m_lightning_bolt;     // Forked fractal 3D lightning strike variant A
+    int m_lightning_branch;   // Forked fractal 3D lightning strike variant B
+    int m_storm_cloud;        // Marching-tetrahedra organic cumulonimbus cloud
+    int m_bevel_box;          // Unit 1x1x1 rounded/beveled studio enclosure
+    int m_snail_shell;        // True 3D logarithmic spiral snail shell
+    int m_stator_arc_l;       // Curved C-shaped North stator magnet shoe
+    int m_stator_arc_r;       // Curved C-shaped South stator magnet shoe
+    int m_blade_fan;          // Aerodynamic tapered fan/impeller blade
+    int m_blade_wind;         // Sleek tapered wind-turbine blade
+    int m_gable_roof;         // Overhanging architectural pitched gable roof
+    int m_bird_body;          // Seamless Marching-Tetrahedra sculpted songbird body+neck+head
+    int m_bird_chest;         // Flush contoured breast plumage patch
+    int m_bird_wing;          // Contoured folded songbird wing
+    int m_bird_beak;          // Organic curved closed songbird beak
+    int m_yt_circ_low;        // Zero-gap aligned bottom circuit wire (battery - -> bulb base)
+    int m_yt_circ_up;         // Zero-gap aligned top circuit wire (bulb base -> battery +)
+    int m_yt_sw_up_l;         // Switch top-left wire (stops cleanly at left binding post)
+    int m_yt_sw_up_r;         // Switch top-right wire (starts cleanly at right binding post)
+    int m_yt_diode_loop;      // Closed copper return loop for YT_DIODE
+    int m_gen_coil_fine;      // Sleek 8-turn fine copper generator coil
+    Vec3 gen_fine_pts[96];
+    int m_gen_lead_top;       // Cleanly routed generator -> bulb base top lead
+    int m_gen_lead_bot;       // Cleanly routed generator -> bulb base bottom lead
+    int m_heater_coil_fine;   // Tight glowing nichrome spiral fitting inside heater cabinet
+    int m_shadow_quad;        // Soft Gaussian floor contact-shadow disc quad
     int m_gfci_toroid;        // Toroidal sense coil for GFCI/RCD
     int m_war_wire_l;         // Straight thick cable for War of Currents
     int m_solar_wire;         // Solar panel external DC loop
     Vec3 solar_loop_pts[8];
+    int m_yt_cap_tl, m_yt_cap_bl, m_yt_cap_tr, m_yt_cap_br; // Clean zero-loop capacitor leads
+    int m_yt_3ph_line[3];     // Sagging catenary 3-phase high-voltage lines
 } YtScene;
 
 // Helper for 16:9 callouts with generous widescreen safe margins
 void yt_add_callout(YtHudState *hud, Mat4 vp, int W, int H, Vec3 world_pos, float off_x, float off_y,
                     const char *label, CalloutTheme theme, float opacity);
 
-// Reusable stylized 3D snail helper (used in YT_HOOK & YT_MARBLE_SNAIL)
-void yt_draw_snail(VkEngine *vk, const ElectricityScene *sc, Mat4 m);
+// Reusable soft Gaussian floor contact shadow
+void yt_draw_contact_shadow(VkEngine *vk, const YtScene *ys, Mat4 parent, float x, float floor_y, float z, float radius, float alpha);
+
+// Reusable stylized 3D snail helper with true 3D spiral shell (used in YT_HOOK & YT_MARBLE_SNAIL)
+void yt_draw_snail(VkEngine *vk, const YtScene *ys, Mat4 m, float t);
+
+// Reusable architectural mini-house (used in YT_THREE_PHASE & YT_SOLAR_PANEL)
+void yt_draw_house(VkEngine *vk, const YtScene *ys, Mat4 m, float lit_glow);
 
 // Reusable 4-leg steel lattice pylon (used in YT_THREE_PHASE)
 void yt_draw_lattice_pylon(VkEngine *vk, const ElectricityScene *sc, Mat4 base_m);

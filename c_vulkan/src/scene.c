@@ -37,14 +37,14 @@ void sc_draw_electron(VkEngine *vk, const ElectricityScene *sc, Mat4 parent, Vec
 
 void sc_draw_floor_grid(VkEngine *vk, const ElectricityScene *sc, Mat4 parent, float floor_y) {
     Mat4 fl_m = m4_mul(parent, m4_translate(v3(0.0f, floor_y, 0.0f)));
-    PbrPush pfl = sc_make_pbr(fl_m, v4(0.035f, 0.058f, 0.115f, 1.0f), v4(0, 0, 0, 0), 0.42f, 0.35f, 0.0f, 0.0f);
+    PbrPush pfl = sc_make_pbr(fl_m, v4(0.032f, 0.052f, 0.106f, 1.0f), v4(0, 0, 0, 0), 0.58f, 0.25f, -2.0f, 0.0f);
     vk_engine_draw_mesh(vk, sc->m_plane, &pfl, 0);
 
-    for (int g = -6; g <= 6; g++) {
-        Mat4 gx = m4_mul(parent, m4_trs(v3(0.0f, floor_y + 0.015f, g * 1.1f), v3(0, 0, 0), v3(14.0f, 0.008f, 0.02f)));
-        Mat4 gz = m4_mul(parent, m4_trs(v3(g * 1.1f, floor_y + 0.015f, 0.0f), v3(0, 0, 0), v3(0.02f, 0.008f, 14.0f)));
-        PbrPush pgx = sc_make_pbr(gx, v4(0.11f, 0.21f, 0.36f, 0.36f), v4(0, 0, 0, 0), 0.8f, 0.0f, 0.0f, 1.0f);
-        PbrPush pgz = sc_make_pbr(gz, v4(0.11f, 0.21f, 0.36f, 0.36f), v4(0, 0, 0, 0), 0.8f, 0.0f, 0.0f, 1.0f);
+    for (int g = -7; g <= 7; g++) {
+        Mat4 gx = m4_mul(parent, m4_trs(v3(0.0f, floor_y + 0.015f, g * 1.1f), v3(0, 0, 0), v3(16.0f, 0.008f, 0.018f)));
+        Mat4 gz = m4_mul(parent, m4_trs(v3(g * 1.1f, floor_y + 0.015f, 0.0f), v3(0, 0, 0), v3(0.018f, 0.008f, 16.0f)));
+        PbrPush pgx = sc_make_pbr(gx, v4(0.11f, 0.22f, 0.38f, 0.34f), v4(0, 0, 0, 0), 0.8f, 0.0f, -2.0f, 1.0f);
+        PbrPush pgz = sc_make_pbr(gz, v4(0.11f, 0.22f, 0.38f, 0.34f), v4(0, 0, 0, 0), 0.8f, 0.0f, -2.0f, 1.0f);
         vk_engine_draw_mesh(vk, sc->m_box, &pgx, 1);
         vk_engine_draw_mesh(vk, sc->m_box, &pgz, 1);
     }

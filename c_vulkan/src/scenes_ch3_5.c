@@ -131,10 +131,13 @@ int scenes_ch3_5_init(ElectricityScene *sc, VkEngine *vk) {
     // -----------------------------------------------------------------------
     // Beats 12 & 13: DC vs AC
     // -----------------------------------------------------------------------
-    const Vec3 dcl[4] = { {-1.78f,-1.52f,0}, {-1.78f,-2.02f,0}, {1.24f,-2.02f,0}, {1.28f,-1.48f,0} };
-    const Vec3 dcu[6] = { {1.78f,-1.48f,0}, {2.45f,-1.30f,0}, {2.48f,1.55f,0}, {2.08f,1.92f,0}, {-1.78f,1.92f,0}, {-1.78f,0.96f,0} };
-    mesh_gen_tube_spline(&m, dcl, 4, 44, 0.13f, 14, 0); sc->m_dcac_low = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
-    mesh_gen_tube_spline(&m, dcu, 6, 56, 0.13f, 14, 0); sc->m_dcac_up  = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    const Vec3 dcl[5] = { {-1.78f,-1.52f,0}, {-1.78f,-2.02f,0}, {-0.25f,-2.02f,0}, {1.24f,-2.02f,0}, {1.28f,-1.48f,0} };
+    const Vec3 dcu[9] = {
+        {1.78f,-1.48f,0}, {2.38f,-1.35f,0}, {2.48f,-0.15f,0}, {2.48f,1.45f,0},
+        {2.08f,1.92f,0}, {0.35f,1.92f,0}, {-1.35f,1.92f,0}, {-1.78f,1.62f,0}, {-1.78f,0.96f,0}
+    };
+    mesh_gen_tube_spline(&m, dcl, 5, 48, 0.13f, 14, 0); sc->m_dcac_low = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    mesh_gen_tube_spline(&m, dcu, 9, 72, 0.13f, 14, 0); sc->m_dcac_up  = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
 
     const Vec3 dclp[10] = {
         {-1.78f,-1.52f,0}, {-1.78f,-2.02f,0}, {1.24f,-2.02f,0}, {1.30f,-0.35f,0}, {1.52f,0.54f,0},

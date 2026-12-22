@@ -15,19 +15,21 @@ layout(push_constant) uniform Push {
     mat4 model;
     vec4 baseColor;    // rgb = albedo, a = opacity
     vec4 emissive;     // rgb = emissive color, a = intensity
-    vec4 matParams;    // x = roughness, y = metallic, z = glassFresnel, w = unlit
+    vec4 matParams;    // x = roughness, y = metallic, z = mode (>0.5 glass, -1.5..-0.5 cloud/SSS, <-1.5 floor/grid fade), w = unlit
 } pc;
 
 layout(location = 0) out vec4 outColor;
 
 const float PI = 3.14159265359;
+const vec3 BG_SRGB = vec3(0.028, 0.045, 0.095);
 
 vec3 sampleStudioEnv(vec3 R, float roughness) {
-    vec3 col = mix(vec3(0.03, 0.05, 0.10), vec3(0.08, 0.14, 0.24), clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
-    float sharp = mix(28.0, 3.0, roughness);
-    col += vec3(1.05, 1.15, 1.30) * pow(max(dot(R, normalize(vec3(0.0, 0.92, 0.35))), 0.0), sharp) * 1.1;
-    col += vec3(0.22, 0.78, 1.05) * pow(max(dot(R, normalize(vec3(-0.85, 0.32, 0.40))), 0.0), sharp) * 1.05;
-    col += vec3(1.10, 0.84, 0.58) * pow(max(dot(R, normalize(vec3(0.85, 0.28, 0.42))), 0.0), sharp) * 0.95;
+    vec3 col = mix(vec3(0.025, 0.042, 0.088), vec3(0.075, 0.135, 0.235), clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
+    float sharp = mix(36.0, 2.5, roughness);
+    float envAtten = pow(clamp(1.0 - roughness * 0.85, 0.05, 1.0), 1.65);
+    col += vec3(1.05, 1.14, 1.28) * pow(max(dot(R, normalize(vec3(0.0, 0.92, 0.35))), 0.0), sharp) * 1.15 * envAtten;
+    col += vec3(0.20, 0.76, 1.05) * pow(max(dot(R, normalize(vec3(-0.85, 0.32, 0.40))), 0.0), sharp) * 1.05 * envAtten;
+    col += vec3(1.10, 0.84, 0.58) * pow(max(dot(R, normalize(vec3(0.85, 0.28, 0.42))), 0.0), sharp) * 0.95 * envAtten;
     return col;
 }
 
@@ -51,6 +53,8 @@ vec3 evalDirLight(vec3 N, vec3 V, vec3 L, vec3 lightCol, vec3 albedo, float roug
     float NdotV = max(dot(N, V), 0.001);
     float G = (NdotV / (NdotV * (1.0 - k) + k)) * (NdotL / (NdotL * (1.0 - k) + k));
     vec3 spec = (D * G * F) / max(4.0 * NdotV * NdotL, 0.001);
+    // Prevent matte surfaces from showing harsh specular blobs
+    spec *= mix(1.0, 0.18, smoothstep(0.65, 0.96, roughness));
     vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
     return (kD * albedo / PI + spec) * lightCol * NdotL;
 }
@@ -64,28 +68,119 @@ vec3 acesToneMap(vec3 x) {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
+// Smooth 3D value noise for organic matte cloud & stone micro-shading
+float hash31(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+float noise3d(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0,0,0));
+    float n100 = hash31(i + vec3(1,0,0));
+    float n010 = hash31(i + vec3(0,1,0));
+    float n110 = hash31(i + vec3(1,1,0));
+    float n001 = hash31(i + vec3(0,0,1));
+    float n101 = hash31(i + vec3(1,0,1));
+    float n011 = hash31(i + vec3(0,1,1));
+    float n111 = hash31(i + vec3(1,1,1));
+    float nx00 = mix(n000, n100, f.x);
+    float nx10 = mix(n010, n110, f.x);
+    float nx01 = mix(n001, n101, f.x);
+    float nx11 = mix(n011, n111, f.x);
+    return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
+
+float fbm3(vec3 p) {
+    float v = 0.0;
+    float amp = 0.55;
+    for (int i = 0; i < 3; i++) {
+        v += amp * noise3d(p);
+        p = p * 2.07 + vec3(13.1, 7.7, 5.3);
+        amp *= 0.5;
+    }
+    return v;
+}
+
 void main() {
+    bool isFloorFade = (pc.matParams.z < -1.5);
+    bool isCloudSSS  = (pc.matParams.z < -0.5 && pc.matParams.z >= -1.5);
+
     if (pc.matParams.w > 0.5) {
+        if (pc.matParams.z < -2.5) {
+            // Soft Gaussian contact shadow on studio floor: emissive.xyz = center, emissive.a = radius
+            float rad = length(inWorldPos.xz - pc.emissive.xz) / max(pc.emissive.a, 0.05);
+            float sh = exp(-rad * rad * 3.2) * (1.0 - smoothstep(0.75, 1.0, rad));
+            outColor = vec4(pc.baseColor.rgb, pc.baseColor.a * sh);
+            return;
+        }
         vec3 c = acesToneMap(pc.baseColor.rgb * 1.15);
-        outColor = vec4(pow(c, vec3(1.0 / 2.2)), pc.baseColor.a);
+        vec3 srgb = pow(c, vec3(1.0 / 2.2));
+        float a = pc.baseColor.a;
+        if (isFloorFade) {
+            float rad = length(inWorldPos.xz);
+            float fade = 1.0 - smoothstep(3.8, 7.8, rad);
+            a *= fade;
+        }
+        outColor = vec4(srgb, a);
         return;
     }
 
     vec3 N = normalize(inWorldNormal);
     if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(frame.camPos.xyz - inWorldPos);
+    float NdotV = max(dot(N, V), 0.0);
+
+    vec3 albedo = pow(max(pc.baseColor.rgb, vec3(0.0)), vec3(2.2));
+    vec3 emisCol = pow(max(pc.emissive.rgb, vec3(0.0)), vec3(2.2));
+
+    // Special Volumetric / Subsurface Matte Shading for Storm Clouds!
+    if (isCloudSSS) {
+        float n = fbm3(inWorldPos * 1.75 + vec3(0.0, 2.3, 0.0));
+        // Dramatic top-right silver moonlight key + deep brooding slate-indigo storm shadows
+        vec3 Ltop = normalize(vec3(0.42, 0.88, 0.35));
+        float ndl = max(dot(N, Ltop), 0.0);
+        float wrapTop = clamp((dot(N, Ltop) + 0.28) / 1.28, 0.0, 1.0);
+        float heightGrad = clamp((inWorldPos.y - 1.20) / 1.55, 0.0, 1.0);
+        vec3 bellyCol = albedo * vec3(0.18, 0.24, 0.38);
+        vec3 crownCol = albedo * vec3(1.45, 1.58, 1.82);
+        // Crevice darkening based on normal pointing slightly down + fBm texture
+        float puffLit = clamp(heightGrad * 0.55 + wrapTop * 0.58 + ndl * 0.22 + (n - 0.5) * 0.38, 0.0, 1.0);
+        vec3 baseCloud = mix(bellyCol, crownCol, puffLit);
+
+        // Crisp silver-blue moonlit rim translucency on upper puffs
+        float rim = pow(clamp(1.0 - NdotV, 0.0, 1.0), 2.6) * (0.25 + 0.75 * heightGrad);
+        vec3 color = baseCloud * (0.28 + 0.85 * wrapTop) + vec3(0.46, 0.66, 0.96) * rim * 0.52;
+
+        // Localized electric under-scattering concentrated near the center strike exit (0, 1.22, 0.1)!
+        float strikeDist = length((inWorldPos - vec3(0.0, 1.22, 0.15)) * vec3(0.65, 1.05, 0.85));
+        float strikeMask = exp(-strikeDist * strikeDist * 0.62) * clamp(1.15 - heightGrad * 0.85, 0.08, 1.0);
+        float bellyFace = clamp((dot(N, vec3(0.0, -1.0, 0.25)) + 0.65) / 1.65, 0.0, 1.0);
+        if (frame.bulbLight.w > 0.01) {
+            float pulse = clamp((frame.bulbLight.w - 3.5) / 38.0, 0.0, 1.0);
+            vec3 stormLight = mix(vec3(0.18, 0.56, 1.0), vec3(0.72, 0.92, 1.0), strikeMask);
+            color += stormLight * pulse * (0.14 * bellyFace + 0.95 * strikeMask * (0.55 + 0.45 * bellyFace)) * (0.75 + 0.45 * n);
+        }
+        // Subtle localized internal rumble glow driven by pc.emissive
+        color += emisCol * pc.emissive.a * (0.18 + 0.82 * strikeMask) * (0.72 + 0.50 * n);
+
+        color = acesToneMap(color * 1.08);
+        color = pow(color, vec3(1.0 / 2.2));
+        outColor = vec4(color, pc.baseColor.a);
+        return;
+    }
 
     float roughness = clamp(pc.matParams.x, 0.05, 0.98);
     float metallic = clamp(pc.matParams.y, 0.0, 1.0);
-    // Convert sRGB material colors into linear space for physically accurate PBR lighting!
-    vec3 albedo = pow(max(pc.baseColor.rgb, vec3(0.0)), vec3(2.2));
-    vec3 emisCol = pow(max(pc.emissive.rgb, vec3(0.0)), vec3(2.2));
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
 
     vec3 Lo = vec3(0.0);
-    Lo += evalDirLight(N, V, normalize(vec3(5.0, 8.0, 7.0)), vec3(2.3, 2.2, 2.0), albedo, roughness, metallic, F0);
-    Lo += evalDirLight(N, V, normalize(vec3(-7.0, 3.0, -4.0)), vec3(0.45, 1.45, 2.0), albedo, roughness, metallic, F0);
-    Lo += evalDirLight(N, V, normalize(vec3(0.0, -4.0, 6.0)), vec3(0.42, 0.58, 0.85), albedo, roughness, metallic, F0);
+    Lo += evalDirLight(N, V, normalize(vec3(5.0, 8.0, 7.0)), vec3(2.35, 2.22, 2.02), albedo, roughness, metallic, F0);
+    Lo += evalDirLight(N, V, normalize(vec3(-7.0, 3.0, -4.0)), vec3(0.45, 1.45, 2.05), albedo, roughness, metallic, F0);
+    Lo += evalDirLight(N, V, normalize(vec3(0.0, -4.0, 6.0)), vec3(0.38, 0.54, 0.82), albedo, roughness, metallic, F0);
 
     if (frame.bulbLight.w > 0.01) {
         vec3 toLight = frame.bulbLight.xyz - inWorldPos;
@@ -97,12 +192,16 @@ void main() {
 
     vec3 R = reflect(-V, N);
     vec3 envSpec = sampleStudioEnv(R, roughness);
-    float NdotV = max(dot(N, V), 0.0);
     vec3 F_env = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - NdotV, 0.0, 1.0), 5.0);
-    vec3 hemiDiff = mix(vec3(0.02, 0.03, 0.07), vec3(0.18, 0.28, 0.46), N.y * 0.5 + 0.5);
-    vec3 ambient = (1.0 - metallic) * albedo * hemiDiff * 0.65 + envSpec * F_env * mix(0.65, 1.25, metallic);
+    vec3 hemiDiff = mix(vec3(0.025, 0.038, 0.082), vec3(0.19, 0.29, 0.48), N.y * 0.5 + 0.5);
+    float envScale = mix(0.62, 1.28, metallic) * mix(1.0, 0.25, smoothstep(0.60, 0.96, roughness));
+    vec3 ambient = (1.0 - metallic) * albedo * hemiDiff * 0.68 + envSpec * F_env * envScale;
 
-    vec3 color = ambient + Lo + emisCol * pc.emissive.a;
+    // Subtle cool studio rim light so dark objects separate cleanly from the backdrop
+    float rim = pow(clamp(1.0 - NdotV, 0.0, 1.0), 3.4) * (1.0 - 0.55 * roughness);
+    vec3 rimCol = vec3(0.14, 0.36, 0.62) * rim * (isFloorFade ? 0.0 : 0.38);
+
+    vec3 color = ambient + Lo + rimCol + emisCol * pc.emissive.a;
 
     float alpha = pc.baseColor.a;
     if (pc.matParams.z > 0.5) {
@@ -112,6 +211,14 @@ void main() {
     }
 
     color = acesToneMap(color * 1.12);
-    color = pow(color, vec3(1.0 / 2.2));
-    outColor = vec4(color, alpha);
+    vec3 srgb = pow(color, vec3(1.0 / 2.2));
+
+    // Seamless infinite cyclorama studio floor fade (eliminates the sharp horizon rectangle!)
+    if (isFloorFade) {
+        float rad = length(inWorldPos.xz);
+        float fog = smoothstep(4.2, 8.8, rad);
+        srgb = mix(srgb, BG_SRGB, fog);
+    }
+
+    outColor = vec4(srgb, alpha);
 }
