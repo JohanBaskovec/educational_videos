@@ -6,7 +6,7 @@ SHADERS_SRC := shaders/pbr.vert shaders/pbr.frag shaders/glow.vert shaders/glow.
 SHADERS_SPV := $(SHADERS_SRC:=.spv)
 
 SRCS := src/main.c src/mesh.c src/vk_engine.c src/hud_cairo.c src/scene.c src/scenes_ch3_5.c src/scenes_extended.c
-YT_SRCS := src/yt_main.c src/mesh.c src/vk_engine.c src/hud_cairo.c src/hud_16x9.c src/scene.c src/scenes_ch3_5.c src/scenes_extended.c src/yt_scenes_a.c src/yt_scenes_b.c
+YT_SRCS := src/yt_main.c src/mesh.c src/vk_engine.c src/hud_cairo.c src/hud_16x9.c src/scene.c src/scenes_ch3_5.c src/scenes_extended.c src/yt_scenes_a.c src/yt_scenes_b.c src/yt_i18n_fr.c
 TARGET := electricity_vk
 YT_TARGET := youtube_vk
 MUSIC_TARGET := music_gen

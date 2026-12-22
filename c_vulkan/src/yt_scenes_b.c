@@ -18,38 +18,40 @@ void yt_scenes_b_prepass(YtScene *ys, YtSceneId sid, float t, float lt, float du
     *lpos = v3(0.0f, 0.9f, 1.5f);
     *lint = 6.0f;
 
+    const YtCueTimes *cues = yt_get_cues();
+
     switch (sid) {
         case YT_OUTLET_GFCI: {
-            if (lt < 25.70f) {
+            if (lt < cues->gfci_part) {
                 float fault = smoothstepf(9.0f, 10.5f, lt);
                 *lpos = v3(1.8f, 0.1f, 0.8f);
                 *lint = 5.0f + fault * 14.0f;
             } else {
-                float trip = smoothstepf(38.5f, 39.2f, lt);
+                float trip = smoothstepf(cues->gfci_part + 12.8f, cues->gfci_part + 13.5f, lt);
                 *lpos = v3(0.0f, 0.4f, 1.2f);
                 *lint = 10.0f * (1.0f - 0.65f * trip);
             }
             break;
         }
         case YT_CAPACITOR: {
-            float flash = (lt >= 21.28f) ? expf(-(lt - 21.28f) * 1.15f) : 0.0f;
+            float flash = (lt >= cues->cap_flash) ? expf(-(lt - cues->cap_flash) * 1.15f) : 0.0f;
             *lpos = v3(3.15f, 0.45f, 0.6f);
             *lint = 5.0f + flash * 32.0f;
             break;
         }
         case YT_DIODE: {
-            float rev = smoothstepf(10.24f, 11.4f, lt);
+            float rev = smoothstepf(cues->diode_flip, cues->diode_flip + 1.15f, lt);
             *lpos = v3(0.0f, 0.6f, 1.2f);
             *lint = lerpf(15.0f, 5.0f, rev);
             break;
         }
         case YT_TRANSISTOR: {
-            if (lt < 27.36f) {
-                float on = smoothstepf(13.32f, 14.4f, lt);
+            if (lt < cues->trans_and) {
+                float on = smoothstepf(cues->trans_on, cues->trans_on + 1.05f, lt);
                 *lpos = v3(0.0f, 0.6f, 1.4f);
                 *lint = 5.0f + on * 16.0f;
             } else {
-                float st_t = lt - 27.36f;
+                float st_t = lt - cues->trans_and;
                 float both = smoothstepf(6.0f, 7.0f, st_t);
                 *lpos = v3(3.3f, 0.4f, 0.8f);
                 *lint = 5.0f + both * 20.0f;
@@ -115,11 +117,12 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     //     25.70..48.02s: GFCI / RCD Magnetic Toroid Sense Ring cutting power on leak!
     // =========================================================================
     if (sid == YT_OUTLET_GFCI) {
+        const YtCueTimes *cues = yt_get_cues();
         Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.10f, 0.04f * sinf(t * 0.45f), 0), v3(1, 1, 1));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
 
-        if (lt < 25.70f) {
-            float p_op = call_op * (1.0f - smoothstepf(24.9f, 25.65f, lt));
+        if (lt < cues->gfci_part) {
+            float p_op = call_op * (1.0f - smoothstepf(cues->gfci_part - 0.8f, cues->gfci_part - 0.05f, lt));
             float fault = smoothstepf(9.2f, 10.6f, lt);
             float ground_ok = smoothstepf(14.5f, 16.0f, lt);
 
@@ -192,8 +195,8 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
                            fault > 0.3f ? (ground_ok > 0.3f ? "Fault Routed Safely → Breaker Trips!" : "Loose Wire Hits Metal Casing!") : "Metal Appliance Casing",
                            fault > 0.3f ? (ground_ok > 0.3f ? THEME_GREEN : THEME_CORAL) : THEME_GOLD, p_op);
         } else {
-            // PART B (25.70..48.02s): GFCI / RCD Magnetic Toroid Sense Ring!
-            float ltb = lt - 25.70f;
+            // PART B: GFCI / RCD Magnetic Toroid Sense Ring!
+            float ltb = lt - cues->gfci_part;
             float b_op = smoothstepf(0.0f, 0.7f, ltb) * (1.0f - smoothstepf(dur - 0.55f, dur - 0.10f, lt));
             float leak = smoothstepf(6.8f, 7.8f, ltb);
             int tripped = (ltb >= 13.0f);
@@ -264,9 +267,10 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     // 18. YT_CAPACITOR (31.42s) — Charge 0..21.28s, Flash Discharge @ 21.28s!
     // =========================================================================
     else if (sid == YT_CAPACITOR) {
-        int dis = (lt >= 21.28f);
-        float chg = dis ? expf(-(lt - 21.28f) * 1.45f) : clampf(lt / 20.5f, 0.0f, 1.0f);
-        float flash = dis ? expf(-(lt - 21.28f) * 1.25f) : 0.0f;
+        float cf = yt_get_cues()->cap_flash;
+        int dis = (lt >= cf);
+        float chg = dis ? expf(-(lt - cf) * 1.45f) : clampf(lt / (cf - 0.5f), 0.0f, 1.0f);
+        float flash = dis ? expf(-(lt - cf) * 1.25f) : 0.0f;
 
         Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.11f, 0.05f * sinf(t * 0.45f), 0), v3(1.12f, 1.12f, 1.12f));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
@@ -319,7 +323,7 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             }
         } else if (flash > 0.04f) {
             for (int i = 0; i < 10; i++) {
-                float u = fmodf((float)i / 10.0f + (lt - 21.28f) * 1.6f, 1.0f);
+                float u = fmodf((float)i / 10.0f + (lt - cf) * 1.6f, 1.0f);
                 Vec3 p = eval_poly_b(sc->ext_cap_dis_top, 5, u);
                 sc_draw_electron_colored(vk, sc, gm, p, 0.92f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
             }
@@ -334,10 +338,11 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     }
 
     // =========================================================================
-    // 19. YT_DIODE (16.86s) — Forward 0..10.24s, Battery Flips 180° @ 10.24s!
+    // 19. YT_DIODE — Forward, then Battery Flips 180° @ diode_flip!
     // =========================================================================
     else if (sid == YT_DIODE) {
-        float flip = smoothstepf(10.24f, 11.45f, lt);
+        float df = yt_get_cues()->diode_flip;
+        float flip = smoothstepf(df, df + 1.20f, lt);
         int rev = (flip > 0.5f);
 
         Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.11f, 0.05f * sinf(t * 0.45f), 0), v3(1.10f, 1.10f, 1.10f));
@@ -403,12 +408,13 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     //     27.36..41.00s: 2 MOSFETs in Series -> AND Logic Gate!
     // =========================================================================
     else if (sid == YT_TRANSISTOR) {
+        const YtCueTimes *cues = yt_get_cues();
         Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.14f, 0.06f * sinf(t * 0.45f), 0), v3(1.06f, 1.06f, 1.06f));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
 
-        if (lt < 27.36f) {
-            float p_op = call_op * (1.0f - smoothstepf(26.6f, 27.3f, lt));
-            float gate_on = smoothstepf(13.32f, 14.35f, lt);
+        if (lt < cues->trans_and) {
+            float p_op = call_op * (1.0f - smoothstepf(cues->trans_and - 0.75f, cues->trans_and - 0.05f, lt));
+            float gate_on = smoothstepf(cues->trans_on, cues->trans_on + 1.05f, lt);
 
             // Silicon P-Substrate Block
             PbrPush sub = sc_make_pbr(m4_mul(gm, m4_trs(v3(0, -0.55f, 0), v3(0, 0, 0), v3(5.8f, 1.55f, 1.85f))),
@@ -455,8 +461,8 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3( 2.0f, -0.85f, 0)), 115.0f, 125.0f,
                            "DRAIN", THEME_CYAN, p_op);
         } else {
-            // PART B (27.36..41.00s): 2 Transistors in Series -> Digital AND Gate!
-            float ltb = lt - 27.36f;
+            // PART B: 2 Transistors in Series -> Digital AND Gate!
+            float ltb = lt - cues->trans_and;
             float b_op = smoothstepf(0.0f, 0.65f, ltb) * (1.0f - smoothstepf(dur - 0.50f, dur - 0.10f, lt));
             // Phase 1 (0..3.0s): A=0,B=0; Phase 2 (3.0..6.2s): A=1,B=0; Phase 3 (6.2..end): A=1,B=1 -> OUTPUT=1!
             float ga = smoothstepf(2.6f, 3.3f, ltb);
@@ -561,10 +567,11 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     //     Cues: 10.64s (Step-Down), 17.00s (4-Diode Rectifier), 24.42s (Smooth 5V DC)
     // =========================================================================
     else if (sid == YT_CHARGER_SCOPE) {
+        const YtCueTimes *cues = yt_get_cues();
         int stage = 0;
-        if (lt >= 24.42f) stage = 3;
-        else if (lt >= 17.00f) stage = 2;
-        else if (lt >= 10.64f) stage = 1;
+        if (lt >= cues->scope_step3) stage = 3;
+        else if (lt >= cues->scope_step2) stage = 2;
+        else if (lt >= cues->scope_step1) stage = 1;
 
         st->scope.enabled = 1;
         st->scope.opacity = call_op;

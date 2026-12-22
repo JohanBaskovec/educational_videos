@@ -76,8 +76,30 @@ void yt_draw_led(VkEngine *vk, const ElectricityScene *sc, Mat4 m, float glow, V
 // Reusable 3D embossed 'N'/'S' helper
 void yt_draw_pole_letter(VkEngine *vk, const ElectricityScene *sc, Mat4 m, int is_north);
 
+// Bilingual support (EN default / --lang fr) + audio-locked mid-scene cue timings
+extern int g_yt_lang_fr;
+#define YT_TR(en, fr) (g_yt_lang_fr ? (fr) : (en))
+
+typedef struct {
+    float batt_recharge;
+    float series_reveal;
+    float parallel_reveal;
+    float gfci_part;
+    float cap_flash;
+    float diode_flip;
+    float trans_on;
+    float trans_and;
+    float scope_step1;
+    float scope_step2;
+    float scope_step3;
+} YtCueTimes;
+
 // Scene table & lifecycle
 extern const YtBeatSpec YT_BEATS[YT_COUNT];
+extern const YtBeatSpec YT_BEATS_FR[YT_COUNT];
+const YtBeatSpec *yt_get_beats(void);
+const YtCueTimes *yt_get_cues(void);
+void yt_translate_hud_fr(YtHudState *st);
 float yt_get_total_duration(void);
 int yt_scene_init(YtScene *ys, VkEngine *vk);
 void yt_scene_render_frame(YtScene *ys, VkEngine *vk, YtHudCairo *hud, float t, uint8_t **out_rgba);

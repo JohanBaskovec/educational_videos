@@ -2,14 +2,17 @@
 
 Programmatic 3D educational animations rendered natively to **16:9 YouTube (`1920×1080`)** and **9:16 Instagram Reels & TikTok (`1080×1920`)** MP4 videos using **C11 + Vulkan 1.3 (Mesa Lavapipe / GPU) + Cairo/Pango** piping raw RGBA8 frames directly into **FFmpeg** (zero temp frame files), paired with **Gemini 3.8 Flash TTS** narration, **Lyria 4** studio music, and custom multi-genre soundtracks synthesized purely in **C11 (`<math.h>`)**.
 
-## Flagship 16:9 YouTube Video: *How Electricity Works — The Complete Visual Guide*
+## Flagship 16:9 YouTube Video (English & Français)
 
-- **Video:** [`how_electricity_works_16x9_youtube.mp4`](videos/how-electricity-works/output/how_electricity_works_16x9_youtube.mp4) (`1920×1080`, `30 fps`, `4× MSAA`, **`12:58`** / `778.2s`, `85.1 MB`)
-- **Audio:** Full **Gemini 3.8 Flash TTS (`en-us-ludo`)** narration (`master_voiceover_ludo.mp3`) synced word-for-word to all **31 16:9 widescreen 3D scenes** (including split-screen comparisons, live Cairo oscilloscopes, and two non-spoiler `3.2s` interactive quiz pauses) over a sidechain-ducked **4-movement Lyria 4** studio instrumental score (*Discovery → Circuits Groove → Microchip Synth → Cinematic Grid Finale*).
-- **Engine:** [`c_vulkan/youtube_vk`](c_vulkan/src/yt_main.c) (`hud_16x9.c`, `yt_scenes_a.c`, `yt_scenes_b.c`)
+| Language | Video | Length | Size | Narrator (`gemini-3.8-flash-tts`) | Soundtrack |
+|---|---|---:|---:|---|---|
+| **English** | [`how_electricity_works_16x9_youtube.mp4`](videos/how-electricity-works/output/how_electricity_works_16x9_youtube.mp4) | `12:58` (`778.2s`) | `85.1 MB` | `en-us-ludo` ([`master_voiceover_ludo.mp3`](videos/how-electricity-works/voiceover_16x9/master_voiceover_ludo.mp3)) | 4-Movement **Lyria 4** Studio Score (`48 kHz` Stereo, sidechain-ducked) |
+| **Français** | [`how_electricity_works_16x9_youtube_fr.mp4`](videos/how-electricity-works/output/how_electricity_works_16x9_youtube_fr.mp4) | `13:44` (`823.7s`) | `85.7 MB` | `fr-fr-tutor-6` ([`master_voiceover_fr.mp3`](videos/how-electricity-works/voiceover_16x9_fr/master_voiceover_fr.mp3)) | 4-Movement **Lyria 4** Studio Score (`48 kHz` Stereo, sidechain-ducked) |
+
+- **Engine:** [`c_vulkan/youtube_vk`](c_vulkan/src/yt_main.c) (`1920×1080`, `30 fps`, `4× MSAA`, `--lang en|fr`, `hud_16x9.c`, `yt_scenes_a.c`, `yt_scenes_b.c`, `yt_i18n_fr.c`) — all **31 widescreen 3D scenes**, split-screen comparisons, live oscilloscopes, and two non-spoiler `3.2s` interactive quiz pauses synced word-for-word to each language.
 
 <details>
-<summary><b>YouTube Chapters (31 Scenes · 6 Acts)</b></summary>
+<summary><b>YouTube Chapters — English (31 Scenes · 6 Acts)</b></summary>
 
 - `00:00` The Snail Paradox (Drift vs. Electric Field)
 - `00:19` Act 1: Zooming Down to the Atom & Sea of Free Electrons
@@ -26,6 +29,27 @@ Programmatic 3D educational animations rendered natively to **16:9 YouTube (`192
 - `10:36` War of the Currents (`P = I² × R`) & Inside a Transformer
 - `11:29` Act 6: 3-Phase Power Grid, Why Birds Don't Get Shocked & Solar Panels
 - `12:34` Electricity in 4 Simple Ideas (`V`, `A`, `Ω`, `W`)
+
+</details>
+
+<details>
+<summary><b>Chapitres YouTube — Français (31 scènes · 6 actes)</b></summary>
+
+- `00:00` Le paradoxe de l'escargot (dérive vs champ électrique)
+- `00:20` Acte 1 : Zoom jusqu'à l'atome & mer d'électrons libres
+- `00:54` Conducteurs vs isolants & vitesse du champ électrique
+- `01:40` Électricité statique & foudre à 3 000 000 V/m
+- `02:16` Acte 2 : Dans une pile & analogie des tuyaux d'eau
+- `03:18` Tension, le pile ou face de Benjamin Franklin & loi d'Ohm (`I = V / R`)
+- `04:27` Watts = Volts × Ampères (LED `8 W` vs radiateur `1 500 W`)
+- `04:55` Acte 3 : Interrupteurs, circuits en série & en parallèle (Énigmes !)
+- `06:06` Court-circuit, fusible, prise de terre & différentiel `30 mA`
+- `07:46` Acte 4 : Condensateurs, diodes & transistors (+ porte logique `ET`)
+- `09:15` Courant continu (CC) vs alternatif (CA) & chargeur (Oscilloscope en direct)
+- `10:29` Acte 5 : Générateurs à aimant tournant & moteurs électriques
+- `11:17` Guerre des courants (`P = I² × R`) & transformateur
+- `12:12` Acte 6 : Courant triphasé, oiseaux sur les fils & panneaux solaires
+- `13:20` L'électricité en 4 idées simples (`V`, `A`, `Ω`, `W`)
 
 </details>
 

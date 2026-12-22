@@ -167,7 +167,7 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
             if (!sides[i].t) continue;
             double tr, tg, tb;
             yt_theme_rgb(sides[i].th, &tr, &tg, &tb);
-            double bw = 510.0, bh = sides[i].s ? 78.0 : 52.0;
+            double bw = 545.0, bh = sides[i].s ? 78.0 : 52.0;
             double bx = sides[i].cx - bw * 0.5, by = 122.0;
             yt_rounded_rect(cr, bx, by, bw, bh, 18.0);
             cairo_set_source_rgba(cr, 0.031, 0.055, 0.110, 0.84 * sop);
@@ -364,9 +364,9 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
         }
 
         const struct { const char *t; const char *v; float f; CalloutTheme th; } rows[3] = {
-            { "VOLTS (Push)",    st->meter.v_label, st->meter.v_frac, THEME_GOLD  },
-            { "AMPS (Current)",  st->meter.a_label, st->meter.a_frac, THEME_CYAN  },
-            { st->meter.r_title ? st->meter.r_title : "OHMS (Squeeze)", st->meter.r_label, st->meter.r_frac, THEME_CORAL },
+            { st->lang_fr ? "VOLTS (Poussée)"   : "VOLTS (Push)",    st->meter.v_label, st->meter.v_frac, THEME_GOLD  },
+            { st->lang_fr ? "AMPÈRES (Courant)" : "AMPS (Current)",  st->meter.a_label, st->meter.a_frac, THEME_CYAN  },
+            { st->meter.r_title ? st->meter.r_title : (st->lang_fr ? "OHMS (Frein)" : "OHMS (Squeeze)"), st->meter.r_label, st->meter.r_frac, THEME_CORAL },
         };
         for (int i = 0; i < 3; i++) {
             double ry = my + 90.0 + i * 76.0;
@@ -548,10 +548,10 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
             const char *desc;
             CalloutTheme th;
         } items[4] = {
-            { "V", "Volts (Voltage)",    "The electrical push driving electrons",    THEME_GOLD  },
-            { "A", "Amps (Current)",     "How many electrons flow past per second",  THEME_CYAN  },
-            { "Ω", "Ohms (Resistance)",  "Squeezes flow, turning energy into heat",  THEME_CORAL },
-            { "W", "Watts (Power)",      "Total work per second: Volts × Amps",      THEME_GREEN },
+            { "V", st->lang_fr ? "Volts (Tension)"    : "Volts (Voltage)",    st->lang_fr ? "La poussée électrique qui entraîne les électrons" : "The electrical push driving electrons",    THEME_GOLD  },
+            { "A", st->lang_fr ? "Ampères (Courant)"  : "Amps (Current)",     st->lang_fr ? "Le débit d'électrons qui passe chaque seconde"    : "How many electrons flow past per second",  THEME_CYAN  },
+            { "Ω", st->lang_fr ? "Ohms (Résistance)"  : "Ohms (Resistance)",  st->lang_fr ? "Freine le flux et libère de la chaleur"           : "Squeezes flow, turning energy into heat",  THEME_CORAL },
+            { "W", st->lang_fr ? "Watts (Puissance)"  : "Watts (Power)",      st->lang_fr ? "Le travail total par seconde : Volts × Ampères"   : "Total work per second: Volts × Amps",      THEME_GREEN },
         };
 
         double cw = 720.0, ch = 175.0, gap_x = 46.0, gap_y = 38.0;

@@ -40,7 +40,8 @@ const YtBeatSpec YT_BEATS[YT_COUNT] = {
 };
 
 float yt_get_total_duration(void) {
-    return YT_BEATS[YT_COUNT - 1].start_s + YT_BEATS[YT_COUNT - 1].dur_s;
+    const YtBeatSpec *beats = yt_get_beats();
+    return beats[YT_COUNT - 1].start_s + beats[YT_COUNT - 1].dur_s;
 }
 
 // ---------------------------------------------------------------------------
@@ -259,10 +260,11 @@ void yt_scenes_a_prepass(YtScene *ys, YtSceneId sid, float t, float lt, float du
             break;
         }
         case YT_BATTERY: {
-            int rech = (lt >= 13.09f);
+            float br = yt_get_cues()->batt_recharge;
+            int rech = (lt >= br);
             *lpos = v3(2.4f, 0.4f, 0.6f);
-            *lint = !rech ? lerpf(16.0f, 2.5f, clampf(lt / 13.09f, 0.0f, 1.0f))
-                          : lerpf(4.0f, 16.0f, clampf((lt - 13.09f) / 6.0f, 0.0f, 1.0f));
+            *lint = !rech ? lerpf(16.0f, 2.5f, clampf(lt / br, 0.0f, 1.0f))
+                          : lerpf(4.0f, 16.0f, clampf((lt - br) / 6.0f, 0.0f, 1.0f));
             break;
         }
         case YT_WATER_ANALOGY:
@@ -293,10 +295,12 @@ void yt_scenes_a_prepass(YtScene *ys, YtSceneId sid, float t, float lt, float du
             *lint = cl * 17.0f;
             break;
         }
-        case YT_SERIES_QUIZ:
+        case YT_SERIES_QUIZ: {
+            float sr = yt_get_cues()->series_reveal;
             *lpos = v3(0.8f, 0.8f, 0.8f);
-            *lint = (lt < 14.08f) ? 14.0f : (fmaxf(0.0f, 1.0f - (lt - 14.08f) / 0.5f) * 24.0f);
+            *lint = (lt < sr) ? 14.0f : (fmaxf(0.0f, 1.0f - (lt - sr) / 0.5f) * 24.0f);
             break;
+        }
         case YT_PARALLEL_QUIZ:
             *lpos = v3(1.0f, -0.4f, 0.8f);
             *lint = 16.0f;
@@ -636,9 +640,10 @@ void yt_scenes_a_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         Mat4 gm = m4_trs(v3(-0.25f, 0.05f, 0), v3(0.08f, lerpf(-0.14f, 0.14f, u), 0), v3(1.02f, 1.02f, 1.02f));
         sc_draw_floor_grid(vk, sc, gm, -2.30f);
 
-        int recharging = (lt >= 13.09f);
-        float charge_lvl = !recharging ? lerpf(0.96f, 0.10f, clampf(lt / 13.09f, 0.0f, 1.0f))
-                                       : lerpf(0.10f, 0.98f, clampf((lt - 13.09f) / 6.5f, 0.0f, 1.0f));
+        float br = yt_get_cues()->batt_recharge;
+        int recharging = (lt >= br);
+        float charge_lvl = !recharging ? lerpf(0.96f, 0.10f, clampf(lt / br, 0.0f, 1.0f))
+                                       : lerpf(0.10f, 0.98f, clampf((lt - br) / 6.5f, 0.0f, 1.0f));
 
         Mat4 bm = m4_mul(gm, m4_translate(v3(-0.65f, 0, 0)));
         PbrPush psh = sc_make_pbr(bm, v4(0.08f, 0.11f, 0.18f, 1.0f), v4(0, 0, 0, 0), 0.30f, 0.62f, 0, 0);
@@ -1009,14 +1014,15 @@ void yt_scenes_a_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.08f, lerpf(-0.08f, 0.08f, u), 0), v3(1.02f, 1.02f, 1.02f));
         sc_draw_floor_grid(vk, sc, gm, -2.30f);
 
-        float reveal_t = 14.08f;
+        float reveal_t = yt_get_cues()->series_reveal;
         int broken = (lt >= reveal_t);
         float flash = broken ? fmaxf(0.0f, 1.0f - (lt - reveal_t) / 0.55f) : 0.0f;
 
-        // 3.2s countdown right during the spliced silent thinking pause (10.88s..14.08s)!
-        if (lt >= 10.6f && lt < reveal_t) {
+        // 3.2s countdown right during the spliced silent thinking pause!
+        float q_start = reveal_t - 3.35f;
+        if (lt >= q_start && lt < reveal_t) {
             st->quiz_secs = reveal_t - lt;
-            st->quiz_opacity = smoothstepf(10.6f, 11.0f, lt) * (1.0f - smoothstepf(reveal_t - 0.15f, reveal_t, lt));
+            st->quiz_opacity = smoothstepf(q_start, q_start + 0.40f, lt) * (1.0f - smoothstepf(reveal_t - 0.15f, reveal_t, lt));
             st->quiz_prompt = "PREDICT: What happens if Bulb 1 breaks?";
         }
 
@@ -1051,19 +1057,20 @@ void yt_scenes_a_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     }
 
     // -----------------------------------------------------------------------
-    // 14. YT_PARALLEL_QUIZ: Non-Spoiler 3.2s Countdown -> Exact Reveal @ 15.08s!
+    // 14. YT_PARALLEL_QUIZ: Non-Spoiler 3.2s Countdown -> Exact Reveal!
     // -----------------------------------------------------------------------
     else if (sid == YT_PARALLEL_QUIZ) {
         Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.08f, lerpf(-0.08f, 0.08f, u), 0), v3(1.00f, 1.00f, 1.00f));
         sc_draw_floor_grid(vk, sc, gm, -2.35f);
 
-        float reveal_t = 15.08f;
+        float reveal_t = yt_get_cues()->parallel_reveal;
         int broken = (lt >= reveal_t);
         float flash = broken ? fmaxf(0.0f, 1.0f - (lt - reveal_t) / 0.55f) : 0.0f;
 
-        if (lt >= 11.6f && lt < reveal_t) {
+        float q_start = reveal_t - 3.35f;
+        if (lt >= q_start && lt < reveal_t) {
             st->quiz_secs = reveal_t - lt;
-            st->quiz_opacity = smoothstepf(11.6f, 12.0f, lt) * (1.0f - smoothstepf(reveal_t - 0.15f, reveal_t, lt));
+            st->quiz_opacity = smoothstepf(q_start, q_start + 0.40f, lt) * (1.0f - smoothstepf(reveal_t - 0.15f, reveal_t, lt));
             st->quiz_prompt = "PREDICT: Does Bulb 2 stay lit if Bulb 1 breaks?";
         }
 
@@ -1202,14 +1209,15 @@ void yt_scenes_a_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
 // Master 16:9 YouTube Frame Renderer (Routes Scenes 0..30 + Widescreen Cameras)
 // ---------------------------------------------------------------------------
 void yt_scene_render_frame(YtScene *ys, VkEngine *vk, YtHudCairo *hud, float t, uint8_t **out_rgba) {
+    const YtBeatSpec *beats = yt_get_beats();
     int bidx = YT_COUNT - 1;
     for (int i = 0; i < YT_COUNT; i++) {
-        if (t < YT_BEATS[i].start_s + YT_BEATS[i].dur_s || i == YT_COUNT - 1) {
+        if (t < beats[i].start_s + beats[i].dur_s || i == YT_COUNT - 1) {
             bidx = i;
             break;
         }
     }
-    const YtBeatSpec *b = &YT_BEATS[bidx];
+    const YtBeatSpec *b = &beats[bidx];
     YtSceneId sid = b->id;
     float lt = clampf(t - b->start_s, 0.0f, b->dur_s);
     float u = ease_in_out_cubic(clampf(lt / b->dur_s, 0.0f, 1.0f));
@@ -1275,6 +1283,7 @@ void yt_scene_render_frame(YtScene *ys, VkEngine *vk, YtHudCairo *hud, float t, 
     YtHudState st;
     memset(&st, 0, sizeof(st));
     st.summary_local_t = -1.0f;
+    st.lang_fr = g_yt_lang_fr;
     float total_dur = yt_get_total_duration();
     st.progress = clampf(t / total_dur, 0.0f, 1.0f);
 
@@ -1291,9 +1300,10 @@ void yt_scene_render_frame(YtScene *ys, VkEngine *vk, YtHudCairo *hud, float t, 
     st.head_slide_y = (1.0f - ease_out_cubic(fade_in)) * 16.0f;
 
     if (b->takeaway) {
+        const YtCueTimes *cues = yt_get_cues();
         float sub_start = b->dur_s * 0.42f;
-        if (sid == YT_SERIES_QUIZ)   sub_start = 14.35f;
-        if (sid == YT_PARALLEL_QUIZ) sub_start = 15.35f;
+        if (sid == YT_SERIES_QUIZ)   sub_start = cues->series_reveal + 0.25f;
+        if (sid == YT_PARALLEL_QUIZ) sub_start = cues->parallel_reveal + 0.25f;
         float sub_in = smoothstepf(sub_start, sub_start + 0.55f, lt);
         st.sub_pill_text = b->takeaway;
         st.sub_opacity = sub_in * fade_out;
@@ -1302,6 +1312,8 @@ void yt_scene_render_frame(YtScene *ys, VkEngine *vk, YtHudCairo *hud, float t, 
 
     if (sid <= YT_FUSE) yt_scenes_a_render(ys, vk, &st, vp, sid, t, lt, b->dur_s);
     else                yt_scenes_b_render(ys, vk, &st, vp, sid, t, lt, b->dur_s);
+
+    if (g_yt_lang_fr) yt_translate_hud_fr(&st);
 
     uint8_t *rgba = vk_engine_end_frame_readback(vk);
     yt_hud_draw_and_composite(hud, rgba, &st);

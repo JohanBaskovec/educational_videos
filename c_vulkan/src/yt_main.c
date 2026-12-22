@@ -39,6 +39,10 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--maxrate") == 0 && i + 1 < argc) maxrate_kbps = atoi(argv[++i]);
         else if (strcmp(argv[i], "--start-frame") == 0 && i + 1 < argc) start_frame = atoi(argv[++i]);
         else if (strcmp(argv[i], "--end-frame") == 0 && i + 1 < argc) end_frame = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
+            const char *lg = argv[++i];
+            if (strcmp(lg, "fr") == 0 || strcmp(lg, "FR") == 0) g_yt_lang_fr = 1;
+        }
     }
 
     float total_dur = yt_get_total_duration();

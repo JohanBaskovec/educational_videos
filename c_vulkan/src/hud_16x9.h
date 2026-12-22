@@ -64,6 +64,7 @@ typedef struct {
 
     // Finale 2x2 Widescreen Recap Cards (>= 0 activates)
     float summary_local_t;
+    int lang_fr;
 } YtHudState;
 
 typedef struct {

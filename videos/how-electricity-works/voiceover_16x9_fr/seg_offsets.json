@@ -1,0 +1,47 @@
+{
+  "total_dur": 823.74,
+  "segments": {
+    "seg01_act1": {
+      "start": 0.0,
+      "dur": 136.3,
+      "end": 136.3,
+      "gap_after": 0.55
+    },
+    "seg02_act2": {
+      "start": 136.85,
+      "dur": 158.48,
+      "end": 295.33,
+      "gap_after": 0.55
+    },
+    "seg03_act3_quiz1_ask": {
+      "start": 295.88,
+      "dur": 29.83,
+      "end": 325.71,
+      "gap_after": 3.2
+    },
+    "seg04_act3_quiz2_ask": {
+      "start": 328.91,
+      "dur": 21.67,
+      "end": 350.58,
+      "gap_after": 3.2
+    },
+    "seg05_act3_safety": {
+      "start": 353.78,
+      "dur": 112.06,
+      "end": 465.84,
+      "gap_after": 0.55
+    },
+    "seg06_act4": {
+      "start": 466.39,
+      "dur": 162.75,
+      "end": 629.14,
+      "gap_after": 0.55
+    },
+    "seg07_act5_6": {
+      "start": 629.69,
+      "dur": 192.85,
+      "end": 822.54,
+      "gap_after": 1.2
+    }
+  }
+}
