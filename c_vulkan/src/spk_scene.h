@@ -25,11 +25,12 @@ typedef struct {
 } SpkTimeSpan;
 
 typedef struct {
-    // 4 real Blender 4.0 .bmesh packs
+    // 5 real Blender 4.0 .bmesh packs
     BmeshModel drv;   // speaker_driver.bmesh (22 parts)
     BmeshModel mon;   // studio_monitor.bmesh (12 parts)
     BmeshModel hp;    // headphones_pack.bmesh (25 parts)
     BmeshModel elec;  // electronics_pack.bmesh (16 parts)
+    BmeshModel ctx;   // context_pack.bmesh (full headphones, laptop, smartphone, car wheel)
 
     // Cached part indices in speaker_driver.bmesh
     int drv_basket, drv_basket_cut;
@@ -43,6 +44,15 @@ typedef struct {
     int drv_surr, drv_surr_cut;
     int drv_dust, drv_dust_cut;
     int drv_bolts, drv_bolts_cut;
+
+    // Cached part indices in context_pack.bmesh
+    int ctx_hp_band, ctx_hp_yokes;
+    int ctx_hp_lshell, ctx_hp_lpad, ctx_hp_lring;
+    int ctx_hp_rshell, ctx_hp_rpad, ctx_hp_rring;
+    int ctx_lap_base, ctx_lap_deck, ctx_lap_keys, ctx_lap_lid, ctx_lap_scr;
+    int ctx_lap_mobo, ctx_lap_chips, ctx_lap_traces;
+    int ctx_phone_body, ctx_phone_scr, ctx_phone_pcb, ctx_phone_chips;
+    int ctx_wheel_tire, ctx_wheel_rim;
 
     // Shared procedural primitives for particles, 3D waves, arrows, rings
     int m_sphere;
@@ -76,6 +86,9 @@ void spk_draw_wave_3d(VkEngine *vk, const SpkScene *s, Vec3 origin, float len, f
                       float phase, int count, float rad, Vec4 col, float emis_i, int mode, float param);
 void spk_draw_speaker_driver(VkEngine *vk, const SpkScene *s, Mat4 base_xf, int cutaway,
                              float excursion, float explode, float highlight_coil);
+void spk_draw_full_headphones(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float open_right, float excursion);
+void spk_draw_laptop(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float open_deck, float ram_glow);
+void spk_draw_smartphone(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float cutaway_back);
 void spk_add_callout(SpkHudState *hud, Mat4 viewProj, int W, int H,
                      Vec3 world_pt, float box_x, float box_y,
                      const char *text, CalloutTheme theme, float opacity);

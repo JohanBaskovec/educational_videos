@@ -13,6 +13,7 @@ c_vulkan/preview_vk/
 c_vulkan/preview_yt/
 videos/how-speakers-work/preview_keyframes/
 videos/how-speakers-work/preview_polished/
+videos/how-speakers-work/preview_v2/
 videos/how-speakers-work/voiceover_fr/segments/
 videos/how-speakers-work/voiceover_fr/*.wav
 videos/how-speakers-work/output/*.wav

@@ -453,9 +453,9 @@ def mix_master_audio(seg_offsets: dict, sc_data: dict):
             src = np.tile(track, (reps, 1))[:L]
         else:
             src = track[:L].copy()
-        # Normalize movement loudness to uniform RMS
+        # Normalize movement loudness to a constant, quiet documentary background bed (~-24 dB below voice)
         rms = float(np.sqrt(np.mean(src ** 2)) + 1e-6)
-        src = src * (0.14 / rms)
+        src = src * (0.022 / rms)
         env = np.ones(L, dtype=np.float32)
         fi = min(int(fade_in * SR), L // 3)
         fo = min(int(fade_out * SR), L // 3)
@@ -465,32 +465,26 @@ def mix_master_audio(seg_offsets: dict, sc_data: dict):
             env[-fo:] = np.linspace(1.0, 0.0, fo, dtype=np.float32)
         buf[i0:i1] += src * env[:, None]
 
-    place_track(music, m1, 0.0, t_act2 + 3.0, fade_in=0.6, fade_out=3.5)
+    place_track(music, m1, 0.0, t_act2 + 3.0, fade_in=0.8, fade_out=3.5)
     place_track(music, m2, t_act2 - 1.0, t_act4 + 3.0, fade_in=3.5, fade_out=3.5)
     place_track(music, m3, t_act4 - 1.0, t_act6 + 3.0, fade_in=3.5, fade_out=3.5)
-    place_track(music, m4, t_act6 - 1.0, total_dur, fade_in=3.5, fade_out=2.2)
+    place_track(music, m4, t_act6 - 1.0, total_dur, fade_in=3.5, fade_out=2.5)
 
-    # 3. Sidechain-duck Lyria 4 smoothly under narration + MUTE completely during the 5 live DSP demos!
-    from scipy.ndimage import uniform_filter1d
-    abs_vo = np.abs(vo_mono)
-    vo_env = uniform_filter1d(abs_vo, size=int(0.18 * SR), mode="nearest")
-    # Duck music to ~0.34 when narrator speaks, swell up to ~0.82 in brief transitions
-    duck = np.where(vo_env > 0.015, 0.34, 0.82).astype(np.float32)
-    duck = uniform_filter1d(duck, size=int(0.35 * SR), mode="nearest")
-
-    # Completely mute background music during the 5 live acoustic demonstrations so viewer hears pure DSP!
+    # 3. NO voice ducking! Constant quiet background music bed from start to finish,
+    #    muting cleanly ONLY during the 5 live DSP acoustic demonstrations where audio IS the explanation!
+    music_gain = np.ones(n_tot, dtype=np.float32)
     events = sc_data["events"]
     for ev_name, ev in events.items():
         if ev_name.startswith("demo"):
             a = max(0, int((ev["start"] - 0.25) * SR))
             b = min(n_tot, int((ev["end"] + 0.25) * SR))
-            ramp = int(0.20 * SR)
+            ramp = int(0.22 * SR)
             if b - a > 2 * ramp:
-                duck[a : a + ramp] *= np.linspace(1.0, 0.0, ramp, dtype=np.float32)
-                duck[a + ramp : b - ramp] = 0.0
-                duck[b - ramp : b] *= np.linspace(0.0, 1.0, ramp, dtype=np.float32)
+                music_gain[a : a + ramp] *= np.linspace(1.0, 0.0, ramp, dtype=np.float32)
+                music_gain[a + ramp : b - ramp] = 0.0
+                music_gain[b - ramp : b] *= np.linspace(0.0, 1.0, ramp, dtype=np.float32)
 
-    music_ducked = music * duck[:, None]
+    music_ducked = music * music_gain[:, None]
 
     # 4. Synthesize & insert the 5 live DSP acoustic demos + 2 quiz ticks!
     sfx = np.zeros((n_tot, 2), dtype=np.float32)
