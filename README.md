@@ -1,11 +1,11 @@
 # Educational Videos
 
-Programmatic 3D educational animations rendered natively to **16:9 YouTube (`1920×1080`)** and **9:16 Instagram Reels & TikTok (`1080×1920`)** MP4 videos using **C11 + Vulkan 1.3 (Mesa Lavapipe / GPU) + Cairo/Pango** piping raw RGBA8 frames directly into **FFmpeg** (zero temp frame files), paired with **Gemini 3.8 Flash TTS** narration and custom multi-genre music synthesized purely in **C11 (`<math.h>`)**.
+Programmatic 3D educational animations rendered natively to **16:9 YouTube (`1920×1080`)** and **9:16 Instagram Reels & TikTok (`1080×1920`)** MP4 videos using **C11 + Vulkan 1.3 (Mesa Lavapipe / GPU) + Cairo/Pango** piping raw RGBA8 frames directly into **FFmpeg** (zero temp frame files), paired with **Gemini 3.8 Flash TTS** narration, **Lyria 4** studio music, and custom multi-genre soundtracks synthesized purely in **C11 (`<math.h>`)**.
 
 ## Flagship 16:9 YouTube Video: *How Electricity Works — The Complete Visual Guide*
 
-- **Video:** [`how_electricity_works_16x9_youtube.mp4`](videos/how-electricity-works/output/how_electricity_works_16x9_youtube.mp4) (`1920×1080`, `30 fps`, `4× MSAA`, **`12:58`** / `778.2s`, `86 MB`)
-- **Audio:** Full **Gemini 3.8 Flash TTS (`en-us-ludo`)** narration (`master_voiceover_ludo.mp3`) synced word-for-word to all **31 16:9 widescreen 3D scenes** (including split-screen comparisons, live Cairo oscilloscopes, and two non-spoiler `3.2s` interactive quiz pauses) over a sidechain-ducked 4-movement C11 instrumental score.
+- **Video:** [`how_electricity_works_16x9_youtube.mp4`](videos/how-electricity-works/output/how_electricity_works_16x9_youtube.mp4) (`1920×1080`, `30 fps`, `4× MSAA`, **`12:58`** / `778.2s`, `85.1 MB`)
+- **Audio:** Full **Gemini 3.8 Flash TTS (`en-us-ludo`)** narration (`master_voiceover_ludo.mp3`) synced word-for-word to all **31 16:9 widescreen 3D scenes** (including split-screen comparisons, live Cairo oscilloscopes, and two non-spoiler `3.2s` interactive quiz pauses) over a sidechain-ducked **4-movement Lyria 4** studio instrumental score (*Discovery → Circuits Groove → Microchip Synth → Cinematic Grid Finale*).
 - **Engine:** [`c_vulkan/youtube_vk`](c_vulkan/src/yt_main.c) (`hud_16x9.c`, `yt_scenes_a.c`, `yt_scenes_b.c`)
 
 <details>
