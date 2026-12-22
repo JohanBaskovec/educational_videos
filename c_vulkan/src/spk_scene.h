@@ -1,0 +1,91 @@
+#ifndef SPK_SCENE_H
+#define SPK_SCENE_H
+
+#include "vk_engine.h"
+#include "bmesh_loader.h"
+#include "spk_hud.h"
+
+#define mat4_identity    m4_identity
+#define mat4_mul         m4_mul
+#define mat4_mul_v4      m4_mul_v4
+#define mat4_translate   m4_translate
+#define mat4_scale       m4_scale
+#define mat4_rotate_x    m4_rot_x
+#define mat4_rotate_y    m4_rot_y
+#define mat4_rotate_z    m4_rot_z
+#define mat4_perspective m4_perspective_vk
+static inline Mat4 mat4_lookat(Vec3 eye, Vec3 tgt, Vec3 up) { return m4_look_at(eye, tgt, up, NULL, NULL); }
+
+#define SPK_SCENE_COUNT 28
+
+typedef struct {
+    float start;
+    float end;
+    float dur;
+} SpkTimeSpan;
+
+typedef struct {
+    // 4 real Blender 4.0 .bmesh packs
+    BmeshModel drv;   // speaker_driver.bmesh (22 parts)
+    BmeshModel mon;   // studio_monitor.bmesh (12 parts)
+    BmeshModel hp;    // headphones_pack.bmesh (25 parts)
+    BmeshModel elec;  // electronics_pack.bmesh (16 parts)
+
+    // Cached part indices in speaker_driver.bmesh
+    int drv_basket, drv_basket_cut;
+    int drv_pole, drv_pole_cut;
+    int drv_mag, drv_mag_cut;
+    int drv_top, drv_top_cut;
+    int drv_former, drv_former_cut;
+    int drv_wire, drv_wire_cut;
+    int drv_spider, drv_spider_cut;
+    int drv_cone, drv_cone_cut;
+    int drv_surr, drv_surr_cut;
+    int drv_dust, drv_dust_cut;
+    int drv_bolts, drv_bolts_cut;
+
+    // Shared procedural primitives for particles, 3D waves, arrows, rings
+    int m_sphere;
+    int m_box;
+    int m_cyl;
+    int m_cone;
+    int m_torus;
+    int m_plane;
+
+    // Timeline loaded from scenes_fr.json
+    SpkTimeSpan scenes[SPK_SCENE_COUNT];
+    float total_dur;
+
+    // Exact live audio demo & quiz windows from scenes_fr.json
+    SpkTimeSpan ev_demo1;
+    SpkTimeSpan ev_demo2;
+    SpkTimeSpan ev_demo3;
+    SpkTimeSpan ev_demo4;
+    SpkTimeSpan ev_demo5;
+    SpkTimeSpan ev_quiz1;
+    SpkTimeSpan ev_quiz2;
+} SpkScene;
+
+int spk_scene_init(SpkScene *s, VkEngine *vk, const char *scenes_json_path, const char *assets_dir);
+void spk_scene_render_frame(SpkScene *s, VkEngine *vk, SpkHudCairo *hud, float sec, uint8_t **out_rgba);
+
+// Shared drawing helpers (implemented in spk_scenes_sw.c)
+void spk_draw_prim(VkEngine *vk, int mesh_id, Mat4 model, Vec4 col, Vec4 emis, Vec4 matp);
+void spk_draw_arrow(VkEngine *vk, const SpkScene *s, Vec3 from, Vec3 to, float rad, Vec4 col, float emis_i);
+void spk_draw_wave_3d(VkEngine *vk, const SpkScene *s, Vec3 origin, float len, float amp, float freq,
+                      float phase, int count, float rad, Vec4 col, float emis_i, int mode, float param);
+void spk_draw_speaker_driver(VkEngine *vk, const SpkScene *s, Mat4 base_xf, int cutaway,
+                             float excursion, float explode, float highlight_coil);
+void spk_add_callout(SpkHudState *hud, Mat4 viewProj, int W, int H,
+                     Vec3 world_pt, float box_x, float box_y,
+                     const char *text, CalloutTheme theme, float opacity);
+
+// Scene dispatchers
+void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
+                         int sc_idx, float lt, float dur, float sec,
+                         Mat4 *out_vp, Vec3 *out_cam, Vec3 *out_tgt);
+void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
+                         int sc_idx, float lt, float dur, float sec,
+                         Mat4 *out_vp, Vec3 *out_cam, Vec3 *out_tgt);
+
+#endif // SPK_SCENE_H

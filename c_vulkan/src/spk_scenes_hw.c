@@ -1,0 +1,622 @@
+#include "spk_scene.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+static float in_span_frac(SpkTimeSpan sp, float sec, int *active) {
+    if (sp.dur > 0.05f && sec >= sp.start && sec <= sp.end) {
+        if (active) *active = 1;
+        return clampf((sec - sp.start) / sp.dur, 0.0f, 1.0f);
+    }
+    if (active) *active = 0;
+    return 0.0f;
+}
+
+static void draw_studio_floor(VkEngine *vk, const SpkScene *s, float y_pos) {
+    Mat4 fm = mat4_mul(mat4_translate(v3(0, y_pos, 0)), mat4_scale(v3(32.0f, 1.0f, 32.0f)));
+    spk_draw_prim(vk, s->m_plane, fm, v4(0.03f, 0.045f, 0.085f, 1.0f), v4(0, 0, 0, 0), v4(0.28f, 0.35f, 0.0f, 0.0f));
+}
+
+// ============================================================================
+// HARDWARE, ACOUSTICS & HEADPHONES SCENES (SC14 .. SC27)
+// ============================================================================
+void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
+                         int sc_idx, float lt, float dur, float sec,
+                         Mat4 *out_vp, Vec3 *out_cam, Vec3 *out_tgt) {
+    float fade_in = smoothstepf(0.0f, 0.65f, lt);
+    int W = 1920, H = 1080;
+
+    Vec3 cam = v3(0.0f, 1.4f, 6.2f);
+    Vec3 tgt = v3(0.0f, 0.0f, 0.0f);
+
+    if (sc_idx == 14) {
+        // SC14_SPEAKER_EXPLODED: sweeping orbit around exploded Blender speaker driver
+        float ang = -0.35f + 0.55f * sinf(lt * 0.25f);
+        cam = v3(6.8f * sinf(ang), 1.6f, 6.8f * cosf(ang));
+        tgt = v3(0.0f, 0.2f, 0.0f);
+    } else if (sc_idx == 15) {
+        // SC15_LORENTZ_VOICE_COIL: tight 180-deg cutaway cross-section facing front!
+        cam = v3(-0.9f, 0.65f, 4.8f);
+        tgt = v3(0.6f, -0.05f, 0.0f);
+    } else if (sc_idx == 16) {
+        // SC16_SUSPENSION_CONE: crisp side/3-4 cutaway showing spider & surround flex
+        cam = v3(0.3f * sinf(lt * 0.4f), 1.3f, 5.1f);
+        tgt = v3(0.0f, 0.1f, 0.0f);
+    } else if (sc_idx == 17) {
+        // SC17_WOOFER_TWEETER_CROSSOVER: 2-way studio monitor cutaway!
+        cam = v3(3.6f, 1.35f, 5.4f);
+        tgt = v3(0.0f, 0.0f, 0.0f);
+    } else if (sc_idx == 18) {
+        // SC18_ACOUSTIC_SHORT_QUIZ2: bare driver on table
+        cam = v3(0.0f, 1.5f, 5.8f);
+        tgt = v3(0.0f, 0.0f, 0.0f);
+    } else if (sc_idx == 19) {
+        // SC19_ENCLOSURE_BASS_REFLEX: Split-screen Sealed vs Bass-Reflex cutaway!
+        cam = v3(0.0f, 1.2f, 7.6f);
+        tgt = v3(0.0f, 0.0f, 0.0f);
+    } else if (sc_idx == 20) {
+        // SC20_PRESSURE_CHAMBER: IEM sealed inside translucent Ear Canal!
+        cam = v3(0.0f, 0.9f, 4.9f);
+        tgt = v3(0.0f, 0.2f, 0.0f);
+    } else if (sc_idx == 21) {
+        // SC21_PLANAR_MAGNETIC: Exploded/angled view of Planar-Magnetic bar magnets & gold serpentine diaphragm!
+        float ang = 0.55f + 0.35f * sinf(lt * 0.4f);
+        cam = v3(5.2f * sinf(ang), 1.8f, 5.2f * cosf(ang));
+        tgt = v3(0.0f, 0.0f, 0.0f);
+    } else if (sc_idx == 22) {
+        // SC22_BALANCED_ARMATURE: Macro view into cutaway Balanced Armature micro-driver!
+        cam = v3(0.3f * sinf(lt * 0.35f), 0.7f, 4.6f);
+        tgt = v3(0.0f, 0.05f, 0.0f);
+    } else if (sc_idx == 23) {
+        // SC23_OPEN_VS_CLOSED: Split-screen Closed-Back vs Open-Back Blender headphones!
+        cam = v3(0.0f, 1.1f, 6.8f);
+        tgt = v3(0.0f, 0.0f, 0.0f);
+    } else if (sc_idx == 24) {
+        // SC24_ANC_PHASE: Headphone ANC cutaway + full incoming blue noise wave on left + ANC lab on right!
+        cam = v3(-0.95f, 0.85f, 6.0f);
+        tgt = v3(0.42f, 0.0f, 0.0f);
+    } else if (sc_idx == 25) {
+        // SC25_BLUETOOTH_CODECS: Exploded wireless headphone/earbud internals!
+        float ang = -0.35f + 0.45f * sinf(lt * 0.45f);
+        cam = v3(4.8f * sinf(ang), 1.4f, 4.8f * cosf(ang));
+        tgt = v3(0.0f, 0.0f, 0.0f);
+    } else if (sc_idx == 26) {
+        // SC26_SPATIAL_HRTF: Elevated 3/4 view of 3D Acoustic Mannequin Head + 360 orbiting sound sphere!
+        cam = v3(-0.35f, 2.25f, 5.9f);
+        tgt = v3(0.65f, 0.05f, 0.0f);
+    } else {
+        // SC27_FINALE_JOURNEY: Sweeping continuous journey along the entire chain!
+        float u = clampf(lt / fmaxf(dur, 1.0f), 0.0f, 1.0f);
+        float x_track = -4.2f + 8.4f * u;
+        cam = v3(x_track, 1.45f, 5.2f - 0.6f * sinf(u * (float)M_PI));
+        tgt = v3(x_track + 0.4f, 0.0f, 0.0f);
+    }
+
+    Mat4 view = mat4_lookat(cam, tgt, v3(0, 1, 0));
+    Mat4 proj = mat4_perspective(42.0f * (float)M_PI / 180.0f, (float)W / (float)H, 0.1f, 100.0f);
+    Mat4 vp = mat4_mul(proj, view);
+    *out_vp = vp; *out_cam = cam; *out_tgt = tgt;
+
+    FrameUBO ubo;
+    ubo.viewProj = vp;
+    ubo.camPos = v4(cam.x, cam.y, cam.z, 1.0f);
+    Vec3 fwd = v3_norm(v3_sub(tgt, cam));
+    Vec3 right = v3_norm(v3_cross(fwd, v3(0, 1, 0)));
+    Vec3 up = v3_cross(right, fwd);
+    ubo.camRight = v4(right.x, right.y, right.z, 0.0f);
+    ubo.camUp = v4(up.x, up.y, up.z, 0.0f);
+    ubo.bulbLight = v4(0.5f, 2.8f, 3.0f, 2.4f);
+    vk_engine_begin_frame(vk, &ubo);
+
+    draw_studio_floor(vk, s, -2.35f);
+
+    if (sc_idx == 14) {
+        // SC14_SPEAKER_EXPLODED: Explode all Blender parts along X, then assemble into 180-deg cutaway!
+        hud->act_badge = "ACTE 4 · HARDWARE 3D";
+        hud->headline_markup = "Anatomie d'un <span foreground='#FBBF24'>haut-parleur électrodynamique</span>";
+        hud->sub_pill_text = "Aimant permanent · Entrefer · Bobine mobile · Spider · Cône";
+
+        float explode = smoothstepf(0.5f, 3.5f, lt) * (1.0f - smoothstepf(dur - 4.0f, dur - 1.0f, lt));
+        int cut = (lt > dur * 0.62f) ? 1 : 0;
+        Mat4 spk_xf = mat4_mul(mat4_translate(v3(-0.35f, 0.1f, 0.0f)),
+                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.95f, 0.95f, 0.95f))));
+        spk_draw_speaker_driver(vk, s, spk_xf, cut, 0.0f, explode * 0.85f, smoothstepf(5.0f, 7.0f, lt));
+
+        float cop = smoothstepf(1.5f, 3.0f, lt);
+        spk_add_callout(hud, vp, W, H, v3(-1.35f - 0.8f * explode, 0.85f, 0.0f), 320, 260, "Aimant permanent", THEME_CORAL, cop);
+        spk_add_callout(hud, vp, W, H, v3(-0.85f + 0.45f * explode, -0.45f, 0.0f), 500, 740, "Bobine mobile (cuivre)", THEME_GOLD, cop);
+        spk_add_callout(hud, vp, W, H, v3(-0.15f + 0.85f * explode, 0.95f, 0.0f), 1120, 240, "Spider (centrage)", THEME_GOLD, cop);
+        spk_add_callout(hud, vp, W, H, v3(0.45f + 1.35f * explode, 0.65f, 0.0f), 1520, 320, "Cône / Membrane", THEME_CYAN, cop);
+    } else if (sc_idx == 15) {
+        // SC15_LORENTZ_VOICE_COIL: 180-deg Blender cutaway with glowing B-field, AC current, and Lorentz F arrows!
+        hud->act_badge = "ACTE 4 · FORCE DE LORENTZ";
+        hud->headline_markup = "Électromagnétisme : la <span foreground='#4ADE80'>force de Lorentz</span>";
+        hud->sub_pill_text = "Le courant alternatif pousse et tire la bobine au micron près";
+
+        float sig = 0.72f * sinf(sec * 4.2f) + 0.28f * sinf(sec * 10.5f);
+        float exc = 0.22f * sig;
+        // Orient speaker facing +X, cutaway plane cleanly facing camera (+Z)!
+        Mat4 spk_xf = mat4_mul(mat4_translate(v3(-1.35f, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.12f, 1.12f, 1.12f))));
+        spk_draw_speaker_driver(vk, s, spk_xf, 1, exc, 0.0f, 0.55f + 0.45f * fabsf(sig));
+
+        // Glowing cyan radial magnetic field arrows B across the air gap!
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 b0 = v3(-1.78f, sgn * 0.35f, 0.06f);
+            Vec3 b1 = v3(-1.78f, sgn * 0.68f, 0.06f);
+            spk_draw_arrow(vk, s, b0, b1, 0.032f, v4(0.22f, 0.84f, 1.0f, 0.95f), 1.1f);
+        }
+        // Glowing emerald Lorentz Force arrows F = I x L x B pushing/pulling along +X/-X!
+        float f_len = 0.75f * sig;
+        if (fabsf(f_len) > 0.08f) {
+            Vec3 f0 = v3(-1.60f + exc, 0.0f, 0.14f);
+            Vec3 f1 = v3(-1.60f + exc + f_len, 0.0f, 0.14f);
+            spk_draw_arrow(vk, s, f0, f1, 0.055f, v4(0.29f, 0.95f, 0.52f, 1.0f), 1.3f);
+        }
+
+        hud->lab.enabled = 1; hud->lab.opacity = fade_in;
+        hud->lab.mode = LAB_LORENTZ_SYNC;
+        hud->lab.phase = -sec * 4.2f;
+        hud->lab.title = "COURANT I(t) ↔ POSITION DU CÔNE";
+        hud->lab.badge = "F = I × L × B";
+        hud->lab.footer = "2× plus de courant = 2× plus de force";
+
+        spk_add_callout(hud, vp, W, H, v3(-1.78f, 0.62f, 0.08f), 430, 240, "Champ magnétique B (entrefer)", THEME_CYAN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-1.55f + exc, -0.45f, 0.08f), 460, 740, "Courant alternatif I (bobine)", THEME_GOLD, fade_in);
+        hud->formula_banner = "Force de Lorentz :  F = I × L × B";
+        hud->formula_opacity = fade_in;
+        hud->formula_theme = THEME_GREEN;
+    } else if (sc_idx == 16) {
+        // SC16_SUSPENSION_CONE: Spider, Surround & rigid piston cone
+        hud->act_badge = "ACTE 4 · MÉCANIQUE";
+        hud->headline_markup = "<span foreground='#FBBF24'>Spider</span>, <span foreground='#38BDF8'>Surround</span> &amp; rigidité du cône";
+        hud->sub_pill_text = "Double ressort de centrage + membrane légère et ultra-rigide";
+
+        float exc = 0.24f * sinf(sec * 3.8f);
+        Mat4 spk_xf = mat4_mul(mat4_translate(v3(-0.35f, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_y(0.22f),
+                                        mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.18f, 1.18f, 1.18f)))));
+        spk_draw_speaker_driver(vk, s, spk_xf, 1, exc, 0.0f, 0.2f);
+
+        spk_add_callout(hud, vp, W, H, v3(-0.62f + exc * 0.6f, 0.72f, 0.1f), 460, 250, "Spider ondulé (centrage axial)", THEME_GOLD, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(0.45f + exc * 0.5f, 1.55f, 0.1f), 1440, 240, "Surround caoutchouc (suspension)", THEME_CYAN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(0.18f + exc, -0.85f, 0.1f), 1420, 760, "Cône Kevlar / Papier / Alu", THEME_GREEN, fade_in);
+    } else if (sc_idx == 17) {
+        // SC17_WOOFER_TWEETER_CROSSOVER + LIVE DEMO 3!
+        int demo_on = 0;
+        float dprog = in_span_frac(s->ev_demo3, sec, &demo_on);
+        int woofer_active = (!demo_on || dprog < 0.333f || dprog >= 0.666f);
+        int tweeter_active = (!demo_on || dprog >= 0.333f);
+
+        hud->act_badge = "ACTE 4 · 2 VOIES & FILTRE";
+        hud->headline_markup = "<span foreground='#FB7185'>Woofer</span>, <span foreground='#38BDF8'>Tweeter</span> &amp; filtre Crossover";
+        hud->sub_pill_text = "Bobine → graves vers le woofer · Condensateur → aigus vers le tweeter";
+
+        // Draw Blender cutaway Studio Monitor angled open toward camera so Crossover PCB is clearly visible!
+        Mat4 mon_xf = mat4_mul(mat4_translate(v3(-0.2f, 0.0f, 0.0f)), mat4_rotate_y(-0.82f));
+        // Parts in studio_monitor.bmesh: 1=cabinet_cut, 2=front_baffle, 3..5=tweeter, 6=bass_reflex_port, 7..10=crossover
+        bmesh_draw_part(vk, &s->mon, 1, mon_xf, 1.0f);
+        bmesh_draw_part(vk, &s->mon, 2, mon_xf, 0.38f); // semi-transparent front baffle!
+        for (int k = 3; k <= 10; k++) bmesh_draw_part(vk, &s->mon, k, mon_xf, 1.0f);
+
+        // Mount our detailed Blender speaker driver as the Woofer on the lower front baffle!
+        float w_exc = woofer_active ? 0.18f * sinf(sec * 5.0f) : 0.0f;
+        Mat4 woof_xf = mat4_mul(mon_xf, mat4_mul(mat4_translate(v3(0.0f, -0.22f, -1.06f)),
+                                mat4_mul(mat4_rotate_x(-(float)M_PI * 0.5f), mat4_scale(v3(0.45f, 0.45f, 0.45f)))));
+        spk_draw_speaker_driver(vk, s, woof_xf, 0, w_exc, 0.0f, woofer_active ? 0.6f : 0.0f);
+
+        // Glowing acoustic waves radiating forward (-Z in monitor local space; m_torus is already in XY plane!)
+        if (woofer_active) {
+            float prog = fmodf(sec * 1.1f, 1.0f);
+            float r = 0.50f + prog * 0.55f;
+            Mat4 wm = mat4_mul(mon_xf, mat4_mul(mat4_translate(v3(0.0f, -0.22f, -1.35f - prog * 1.4f)),
+                               mat4_scale(v3(r, r, 1.0f))));
+            spk_draw_prim(vk, s->m_torus, wm, v4(0.98f, 0.44f, 0.52f, (1.0f - prog) * 0.75f),
+                          v4(0.98f, 0.44f, 0.52f, 1.0f), v4(0.2f, 0.1f, 0, 1.0f));
+        }
+        if (tweeter_active) {
+            float prog = fmodf(sec * 2.4f, 1.0f);
+            float r = 0.25f + prog * 0.42f;
+            Mat4 tm = mat4_mul(mon_xf, mat4_mul(mat4_translate(v3(0.0f, 0.92f, -1.35f - prog * 1.2f)),
+                               mat4_scale(v3(r, r, 1.0f))));
+            spk_draw_prim(vk, s->m_torus, tm, v4(0.22f, 0.78f, 0.98f, (1.0f - prog) * 0.8f),
+                          v4(0.22f, 0.78f, 0.98f, 1.0f), v4(0.2f, 0.1f, 0, 1.0f));
+        }
+
+        spk_add_callout(hud, vp, W, H, v3(0.65f, 0.95f, -0.75f), 1460, 260, "Tweeter dôme soie (> 2,5 kHz)", THEME_CYAN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(0.65f, -0.25f, -0.75f), 1460, 740, "Woofer (< 250 Hz)", THEME_CORAL, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-0.75f, -0.25f, 0.65f), 380, 560, "Filtre Crossover (Bobine + Condo)", THEME_GOLD, fade_in);
+
+        if (demo_on) {
+            hud->demo_active = 1; hud->demo_opacity = 1.0f; hud->demo_progress = dprog;
+            hud->demo_title = "DÉMO AUDIO EN DIRECT · FILTRE CROSSOVER 2 VOIES";
+            if (dprog < 0.333f) hud->demo_stage_label = "1. Woofer seul (Passe-bas < 250 Hz · Basses profondes)";
+            else if (dprog < 0.666f) hud->demo_stage_label = "2. Tweeter seul (Passe-haut > 2,5 kHz · Aigus cristallins)";
+            else hud->demo_stage_label = "3. Woofer + Tweeter réunis (Spectre complet !)";
+        }
+    } else if (sc_idx == 18) {
+        // SC18_ACOUSTIC_SHORT_QUIZ2: Bare speaker on a table + Quiz 2 countdown -> Acoustic Short Circuit reveal!
+        int q_on = 0;
+        in_span_frac(s->ev_quiz2, sec, &q_on);
+        int revealed = (sec > s->ev_quiz2.end);
+
+        hud->act_badge = "ACTE 4 · ACOUSTIQUE";
+        hud->headline_markup = revealed
+            ? "Le <span foreground='#FB7185'>court-circuit acoustique</span>"
+            : "Énigme : un haut-parleur <span foreground='#FBBF24'>sans caisson</span>";
+        hud->sub_pill_text = revealed
+            ? "L'onde avant (+) contourne le bord et annule l'onde arrière (-)"
+            : "Les basses sont-elles plus fortes… ou disparaissent-elles ?";
+
+        float exc = 0.20f * sinf(sec * 4.0f);
+        Mat4 spk_xf = mat4_mul(mat4_translate(v3(0.0f, 0.1f, 0.0f)),
+                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.05f, 1.05f, 1.05f))));
+        spk_draw_speaker_driver(vk, s, spk_xf, 0, exc, 0.0f, 0.2f);
+
+        // Front high-pressure (+) coral particles & Rear low-pressure (-) cyan particles wrapping around rim!
+        for (int i = 0; i < 16; i++) {
+            float u = fmodf((float)i / 16.0f + sec * 0.65f, 1.0f);
+            float sgn = (i % 2 == 0) ? 1.0f : -1.0f;
+            float ang = u * (float)M_PI; // wraps around rim from front (+X) to rear (-X)!
+            float rx = 1.65f * cosf(ang);
+            float ry = sgn * (0.4f + 1.55f * sinf(ang));
+            Vec4 col = (u < 0.5f) ? v4(0.98f, 0.44f, 0.52f, 0.9f) : v4(0.22f, 0.74f, 0.97f, 0.9f);
+            spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(rx, ry, 0.15f)), mat4_scale(v3(0.09f, 0.09f, 0.09f))),
+                          col, v4(col.x, col.y, col.z, 1.0f), v4(0.2f, 0.2f, 0, 0));
+        }
+
+        spk_add_callout(hud, vp, W, H, v3(1.25f, 0.25f, 0.0f), 1480, 320, "Onde avant (+ surpression)", THEME_CORAL, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-1.35f, 0.25f, 0.0f), 430, 320, "Onde arrière (- dépression)", THEME_CYAN, fade_in);
+
+        if (q_on) {
+            hud->quiz_opacity = 1.0f;
+            hud->quiz_secs = fmaxf(0.1f, s->ev_quiz2.end - sec);
+            hud->quiz_prompt = "Sans caisson : basses plus fortes ou disparues ?";
+        }
+    } else if (sc_idx == 19) {
+        // SC19_ENCLOSURE_BASS_REFLEX: Split-screen Sealed (with wool) vs Bass-Reflex (Helmholtz port)!
+        hud->act_badge = "ACTE 4 · ENCEINTES";
+        hud->headline_markup = "Caisson <span foreground='#38BDF8'>Clos</span>  vs  <span foreground='#4ADE80'>Bass-Reflex</span>";
+        hud->sub_pill_text = "L'évent accordé (Helmholtz) retourne l'onde arrière pour booster les basses";
+
+        hud->split.enabled = 1; hud->split.opacity = fade_in;
+        hud->split.left_title = "ENCEINTE CLOSE";
+        hud->split.left_sub = "Onde arrière absorbée par la laine acoustique";
+        hud->split.left_theme = THEME_CYAN;
+        hud->split.right_title = "BASS-REFLEX (HELMHOLTZ)";
+        hud->split.right_sub = "L'évent renvoie l'onde arrière en phase !";
+        hud->split.right_theme = THEME_GREEN;
+
+        // Left: Sealed cabinet cutaway + acoustic wool (part 11)
+        Mat4 left_xf = mat4_mul(mat4_translate(v3(-2.35f, -0.15f, 0.0f)),
+                                mat4_mul(mat4_rotate_y(-1.05f), mat4_scale(v3(0.75f, 0.75f, 0.75f))));
+        bmesh_draw_part(vk, &s->mon, 1, left_xf, 1.0f);
+        bmesh_draw_part(vk, &s->mon, 2, left_xf, 0.35f);
+        bmesh_draw_part(vk, &s->mon, 11, left_xf, 1.0f); // acoustic wool!
+        Mat4 lw = mat4_mul(left_xf, mat4_mul(mat4_translate(v3(0.0f, -0.1f, -1.06f)),
+                           mat4_mul(mat4_rotate_x(-(float)M_PI * 0.5f), mat4_scale(v3(0.45f, 0.45f, 0.45f)))));
+        spk_draw_speaker_driver(vk, s, lw, 0, 0.16f * sinf(sec * 4.5f), 0.0f, 0.0f);
+
+        // Right: Bass-Reflex cabinet cutaway + flared port tube (part 6) + emerald Helmholtz resonance particles!
+        Mat4 right_xf = mat4_mul(mat4_translate(v3(2.25f, -0.15f, 0.0f)),
+                                 mat4_mul(mat4_rotate_y(-1.25f), mat4_scale(v3(0.75f, 0.75f, 0.75f))));
+        bmesh_draw_part(vk, &s->mon, 1, right_xf, 1.0f);
+        bmesh_draw_part(vk, &s->mon, 2, right_xf, 0.35f);
+        bmesh_draw_part(vk, &s->mon, 6, right_xf, 1.0f); // flared bass-reflex port!
+        Mat4 rw = mat4_mul(right_xf, mat4_mul(mat4_translate(v3(0.0f, -0.1f, -1.06f)),
+                           mat4_mul(mat4_rotate_x(-(float)M_PI * 0.5f), mat4_scale(v3(0.45f, 0.45f, 0.45f)))));
+        spk_draw_speaker_driver(vk, s, rw, 0, 0.18f * sinf(sec * 4.5f), 0.0f, 0.3f);
+
+        // Pulsing green airflow emerging IN PHASE from the Bass-Reflex port!
+        for (int p = 0; p < 5; p++) {
+            float prog = fmodf(sec * 1.2f + p / 5.0f, 1.0f);
+            Vec3 pp = v3(2.35f + 0.95f + prog * 1.1f, -1.03f, 0.45f + prog * 0.6f);
+            spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(pp), mat4_scale(v3(0.11f, 0.11f, 0.11f))),
+                          v4(0.29f, 0.92f, 0.52f, (1.0f - prog) * 0.9f), v4(0.29f, 0.92f, 0.52f, 1.1f), v4(0.2f, 0.2f, 0, 0));
+        }
+    } else if (sc_idx == 20) {
+        // SC20_PRESSURE_CHAMBER: Blender IEM sealed inside translucent Ear Canal + pulsing Eardrum!
+        hud->act_badge = "ACTE 5 · CASQUES & IEM";
+        hud->headline_markup = "Le secret des écouteurs : la <span foreground='#38BDF8'>chambre de pression</span>";
+        hud->sub_pill_text = "Quelques millilitres d'air scellés suffisent pour descendre à 20 Hz !";
+
+        // Parts 21..24 in headphones_pack.bmesh: ear_canal_cut, ear_drum, iem_tip_cut, iem_shell_cut
+        Mat4 iem_xf = mat4_mul(mat4_translate(v3(-0.75f, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.15f, 1.15f, 1.15f))));
+        float drum_flex = 0.06f * sinf(sec * 6.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "iem_shell_cut"), iem_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "iem_tip_cut"), iem_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_drum"),
+                        mat4_mul(iem_xf, mat4_translate(v3(0, drum_flex, 0))), 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_canal_cut"), iem_xf, 1.0f);
+
+        // Glowing pressure chamber pulses inside sealed canal!
+        for (int i = 0; i < 18; i++) {
+            float u = (float)i / 17.0f;
+            float px = 0.15f + u * 1.25f + 0.08f * sinf(sec * 6.0f);
+            float py = 0.22f * sinf(i * 2.1f);
+            float pz = 0.22f * cosf(i * 2.1f);
+            float press = 0.5f + 0.5f * sinf(sec * 6.0f);
+            spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(px, py, pz)), mat4_scale(v3(0.065f, 0.065f, 0.065f))),
+                          v4(0.25f + 0.7f * press, 0.72f, 0.98f - 0.5f * press, 0.9f),
+                          v4(0.35f + 0.6f * press, 0.70f, 0.95f, 0.8f), v4(0.2f, 0.2f, 0, 0));
+        }
+
+        spk_add_callout(hud, vp, W, H, v3(-1.15f, 0.55f, 0.0f), 390, 260, "Écouteur 10 mm", THEME_CYAN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-0.15f, 0.62f, 0.0f), 820, 220, "Embout silicone étanche", THEME_GREEN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(1.55f, 0.45f, 0.0f), 1480, 290, "Tympan", THEME_CORAL, fade_in);
+    } else if (sc_idx == 21) {
+        // SC21_PLANAR_MAGNETIC: Exploded sandwich of dual neodymium magnet arrays + gold zigzag trace diaphragm!
+        hud->act_badge = "ACTE 5 · TRANSDUCTEURS";
+        hud->headline_markup = "Technologie <span foreground='#FBBF24'>Planaire-Magnétique</span>";
+        hud->sub_pill_text = "Un film plus fin qu'un cheveu entre deux grilles d'aimants : zéro déformation";
+
+        float sep = 0.55f * smoothstepf(0.4f, 2.5f, lt);
+        float pist = 0.14f * sinf(sec * 5.2f);
+        Mat4 pl_xf = mat4_mul(mat4_rotate_x(0.35f), mat4_scale(v3(1.15f, 1.15f, 1.15f)));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_frame"), pl_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_magnets_front"),
+                        mat4_mul(pl_xf, mat4_translate(v3(0, sep, 0))), 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_magnets_back"),
+                        mat4_mul(pl_xf, mat4_translate(v3(0, -sep, 0))), 1.0f);
+        Mat4 d_xf = mat4_mul(pl_xf, mat4_translate(v3(0, pist, 0)));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_trace"), d_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_diaphragm"), d_xf, 1.0f);
+
+        spk_add_callout(hud, vp, W, H, v3(0.8f, 0.8f + sep, 0.0f), 1460, 260, "Grilles d'aimants néodyme", THEME_CYAN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-0.7f, pist, 0.4f), 430, 560, "Film ultra-fin + piste dorée", THEME_GOLD, fade_in);
+    } else if (sc_idx == 22) {
+        // SC22_BALANCED_ARMATURE: Macro cutaway of Balanced Armature with rocking magnetic reed & micro-diaphragm!
+        hud->act_badge = "ACTE 5 · TRANSDUCTEURS";
+        hud->headline_markup = "L'<span foreground='#38BDF8'>Armature Équilibrée</span> (Balanced Armature)";
+        hud->sub_pill_text = "Un micro-transducteur grand comme un grain de riz (jusqu'à 8 par oreille)";
+
+        float rock = 0.085f * sinf(sec * 7.0f);
+        Mat4 ba_xf = mat4_scale(v3(1.15f, 1.15f, 1.15f));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_shell"), ba_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_magnets"), ba_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_coil"), ba_xf, 1.0f);
+        // Pivot the reed around left bend (-0.95)
+        Mat4 reed_xf = mat4_mul(ba_xf, mat4_mul(mat4_translate(v3(-0.95f, -0.05f, 0)),
+                       mat4_mul(mat4_rotate_z(rock), mat4_translate(v3(0.95f, 0.05f, 0)))));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_armature"), reed_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_diaphragm"),
+                        mat4_mul(ba_xf, mat4_translate(v3(0, rock * 1.4f, 0))), 1.0f);
+
+        spk_add_callout(hud, vp, W, H, v3(-0.52f, -0.05f, 0.0f), 410, 290, "Micro-bobine de commande", THEME_GOLD, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(0.50f, 0.0f, 0.0f), 1460, 560, "Languette magnétique + aimants", THEME_CYAN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(0.25f, 0.56f, 0.0f), 1440, 240, "Micro-membrane", THEME_GREEN, fade_in);
+    } else if (sc_idx == 23) {
+        // SC23_OPEN_VS_CLOSED: Split-screen Closed-Back vs Open-Back Blender headphone earcups!
+        hud->act_badge = "ACTE 5 · ACOUSTIQUE CASQUE";
+        hud->headline_markup = "Casque <span foreground='#FB7185'>Fermé</span>  vs  Casque <span foreground='#38BDF8'>Ouvert</span>";
+        hud->sub_pill_text = "Isolation & basses marquées vs scène sonore naturelle et aérée";
+
+        hud->split.enabled = 1; hud->split.opacity = fade_in;
+        hud->split.left_title = "CASQUE FERMÉ";
+        hud->split.left_sub = "Coque pleine · Isolation · Réflexions internes";
+        hud->split.left_theme = THEME_CORAL;
+        hud->split.right_title = "CASQUE OUVERT";
+        hud->split.right_sub = "Grille ajourée · Onde arrière libre · Scène large";
+        hud->split.right_theme = THEME_CYAN;
+
+        // Left: Closed-back earcup cutaway (facing +X toward ear on right of left half)
+        Mat4 cl_xf = mat4_mul(mat4_translate(v3(-2.15f, -0.1f, 0.0f)),
+                              mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.95f, 0.95f, 0.95f))));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), cl_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_closed_cut"), cl_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), cl_xf, 1.0f);
+        spk_draw_speaker_driver(vk, s, mat4_mul(cl_xf, mat4_scale(v3(0.32f, 0.32f, 0.32f))), 1, 0.14f * sinf(sec * 5.0f), 0.0f, 0.2f);
+        // Reflected wave bouncing inside closed cup (coral)
+        float bounce = fabsf(sinf(sec * 4.0f));
+        spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(-2.45f - 0.35f * bounce, -0.1f, 0.1f)), mat4_scale(v3(0.12f, 0.12f, 0.12f))),
+                      v4(0.98f, 0.44f, 0.52f, 0.9f), v4(0.98f, 0.44f, 0.52f, 1.1f), v4(0.2f, 0.2f, 0, 0));
+
+        // Right: Open-back earcup cutaway with perforated grille + free escaping cyan waves!
+        Mat4 op_xf = mat4_mul(mat4_translate(v3(2.35f, -0.1f, 0.0f)),
+                              mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.95f, 0.95f, 0.95f))));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), op_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_open_cut"), op_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_open_grille_cut"), op_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), op_xf, 1.0f);
+        spk_draw_speaker_driver(vk, s, mat4_mul(op_xf, mat4_scale(v3(0.32f, 0.32f, 0.32f))), 1, 0.14f * sinf(sec * 5.0f), 0.0f, 0.2f);
+        for (int r = 0; r < 3; r++) {
+            float prog = fmodf(sec * 0.9f + r / 3.0f, 1.0f);
+            float rad = 0.42f + prog * 0.60f;
+            Mat4 rm = mat4_mul(mat4_translate(v3(1.55f - prog * 1.15f, -0.1f, 0.0f)),
+                               mat4_mul(mat4_rotate_y((float)M_PI * 0.5f), mat4_scale(v3(rad, rad, 1.0f))));
+            spk_draw_prim(vk, s->m_torus, rm, v4(0.22f, 0.78f, 0.98f, (1.0f - prog) * 0.75f),
+                          v4(0.22f, 0.78f, 0.98f, 1.0f), v4(0.2f, 0.1f, 0, 1.0f));
+        }
+    } else if (sc_idx == 24) {
+        // SC24_ANC_PHASE + LIVE DEMO 4 (Jet engine noise cancelled to silence!)
+        int demo_on = 0;
+        float dprog = in_span_frac(s->ev_demo4, sec, &demo_on);
+        float anc_mix = demo_on ? smoothstepf(0.35f, 0.56f, dprog) : smoothstepf(dur * 0.35f, dur * 0.62f, lt);
+
+        hud->act_badge = "ACTE 6 · ANC";
+        hud->headline_markup = "Réduction de Bruit Active (<span foreground='#4ADE80'>ANC · 180°</span>)";
+        hud->sub_pill_text = "Onde bruit (+) + Anti-onde inversée (-) = Silence par interférence destructive";
+
+        Mat4 cup_xf = mat4_mul(mat4_translate(v3(-1.35f, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.12f, 1.12f, 1.12f))));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_closed_cut"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_anc_dsp"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_mic_ext"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_mic_int"), cup_xf, 1.0f);
+        spk_draw_speaker_driver(vk, s, mat4_mul(cup_xf, mat4_scale(v3(0.34f, 0.34f, 0.34f))), 1, 0.14f * sinf(sec * 5.0f), 0.0f, 0.3f);
+
+        // Incoming blue noise wave hitting outer mic from left
+        spk_draw_wave_3d(vk, s, v3(-3.2f, 0.0f, 0.2f), 1.65f, 0.42f, 2.0f, -sec * 4.5f, 32, 0.045f,
+                         v4(0.22f, 0.74f, 0.97f, 0.95f), 0.9f, 0, 0.0f);
+        // Cancelled calm green line inside earcup!
+        spk_draw_wave_3d(vk, s, v3(-0.4f, 0.0f, 0.25f), 1.2f, 0.38f * (1.0f - 0.92f * anc_mix), 2.0f, -sec * 4.5f, 24, 0.042f,
+                         v4(0.29f, 0.92f, 0.52f, 0.95f), 1.0f, 0, 0.0f);
+
+        hud->lab.enabled = 1; hud->lab.opacity = fade_in;
+        hud->lab.mode = LAB_ANC_CANCEL;
+        hud->lab.phase = -sec * 4.5f;
+        hud->lab.param1 = anc_mix;
+        hud->lab.title = "INTERFÉRENCE DESTRUCTIVE (ANC)";
+        hud->lab.badge = anc_mix > 0.5f ? "ANC ACTIF ✓" : "BRUIT AVION";
+        hud->lab.footer = "Bruit (bleu) + Anti-onde 180° (rouge) = 0 (vert)";
+
+        spk_add_callout(hud, vp, W, H, v3(-2.30f, 0.15f, -0.5f), 420, 260, "Micro externe (Feedforward)", THEME_GOLD, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-1.75f, 0.50f, -0.4f), 490, 740, "Puce DSP temps réel", THEME_GREEN, fade_in);
+
+        if (demo_on) {
+            hud->demo_active = 1; hud->demo_opacity = 1.0f; hud->demo_progress = dprog;
+            hud->demo_title = "DÉMO AUDIO EN DIRECT · RÉDUCTION DE BRUIT ACTIVE";
+            if (dprog < 0.36f) hud->demo_stage_label = "1. Bruit de cabine d'avion (ANC désactivé)";
+            else if (dprog < 0.58f) hud->demo_stage_label = "2. Activation de l'anti-onde inversée à 180°…";
+            else hud->demo_stage_label = "3. Interférence destructive : quasi-silence !";
+        }
+    } else if (sc_idx == 25) {
+        // SC25_BLUETOOTH_CODECS: Exploded Bluetooth Headphone showing miniature DSP + DAC + Class D + Battery + Radio waves!
+        hud->act_badge = "ACTE 6 · SANS-FIL";
+        hud->headline_markup = "L'ordinateur caché dans un <span foreground='#38BDF8'>casque Bluetooth</span>";
+        hud->sub_pill_text = "Antenne radio → Décodeur (SBC/AAC/LDAC) → DAC → Ampli Classe D → Batterie";
+
+        float exp = 0.55f * smoothstepf(0.4f, 2.2f, lt);
+        Mat4 cup_xf = mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.15f, 1.15f, 1.15f)));
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_closed_cut"), mat4_mul(cup_xf, mat4_translate(v3(0, -exp, 0))), 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_anc_dsp"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_bt_battery"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), mat4_mul(cup_xf, mat4_translate(v3(0, exp * 0.4f, 0))), 1.0f);
+        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), mat4_mul(cup_xf, mat4_translate(v3(0, exp * 0.7f, 0))), 1.0f);
+        spk_draw_speaker_driver(vk, s, mat4_mul(cup_xf, mat4_mul(mat4_translate(v3(0, exp * 0.4f, 0)), mat4_scale(v3(0.35f, 0.35f, 0.35f)))), 1, 0.10f * sinf(sec * 5.0f), 0.0f, 0.2f);
+
+        // Incoming wireless Bluetooth radio arcs!
+        for (int r = 0; r < 4; r++) {
+            float prog = fmodf(sec * 1.1f + r / 4.0f, 1.0f);
+            float rx = -3.0f + prog * 1.6f;
+            float rad = 0.35f + (1.0f - prog) * 0.55f;
+            Mat4 rm = mat4_mul(mat4_translate(v3(rx, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_y((float)M_PI * 0.5f), mat4_scale(v3(rad, rad, 1.0f))));
+            spk_draw_prim(vk, s->m_torus, rm, v4(0.22f, 0.65f, 1.0f, prog * 0.8f), v4(0.22f, 0.65f, 1.0f, 1.1f), v4(0.2f, 0.1f, 0, 1.0f));
+        }
+
+        spk_add_callout(hud, vp, W, H, v3(-2.1f, 0.4f, 0.0f), 390, 260, "Paquets radio (SBC / AAC / LDAC)", THEME_CYAN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-0.35f, 0.55f, -0.4f), 1440, 250, "Puce DSP + DAC + Classe D", THEME_GREEN, fade_in);
+        spk_add_callout(hud, vp, W, H, v3(-0.40f, -0.45f, -0.4f), 1440, 740, "Batterie Lithium", THEME_GOLD, fade_in);
+    } else if (sc_idx == 26) {
+        // SC26_SPATIAL_HRTF + LIVE DEMO 5 (360° Binaural orbit!)
+        int demo_on = 0;
+        float dprog = in_span_frac(s->ev_demo5, sec, &demo_on);
+        float az = demo_on ? (dprog * 2.0f * (float)M_PI) : fmodf(lt * 0.75f, 2.0f * (float)M_PI);
+
+        hud->act_badge = "ACTE 6 · AUDIO SPATIAL";
+        hud->headline_markup = "Audio Spatial &amp; <span foreground='#FBBF24'>Binaural (HRTF)</span>";
+        hud->sub_pill_text = "ITD (micro-retard) · ILD (ombre tête) · Filtre du pavillon de l'oreille";
+
+        // Blender 3D Head & Sculpted Pinna (parts 14 & 15 in electronics_pack.bmesh)
+        Mat4 head_xf = mat4_mul(mat4_translate(v3(-1.05f, -0.05f, 0.0f)), mat4_scale(v3(1.15f, 1.15f, 1.15f)));
+        bmesh_draw_part(vk, &s->elec, bmesh_find(&s->elec, "spatial_head"), head_xf, 1.0f);
+        bmesh_draw_part(vk, &s->elec, bmesh_find(&s->elec, "spatial_ears"), head_xf, 1.0f);
+
+        // Glowing sound source orb orbiting 360 deg around head (0=front +Z, pi/2=right +X, pi=back -Z)!
+        float r_orb = 2.05f;
+        Vec3 orb = v3(-1.05f + r_orb * sinf(az), 0.15f, r_orb * cosf(az));
+        spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(orb), mat4_scale(v3(0.22f, 0.22f, 0.22f))),
+                      v4(1.0f, 0.82f, 0.20f, 1.0f), v4(1.0f, 0.82f, 0.20f, 1.6f), v4(0.2f, 0.2f, 0, 0));
+        // Rays to Left & Right ears!
+        spk_draw_arrow(vk, s, orb, v3(-1.05f - 0.92f, 0.15f, 0.0f), 0.025f, v4(0.22f, 0.78f, 0.98f, 0.85f), 0.9f);
+        spk_draw_arrow(vk, s, orb, v3(-1.05f + 0.92f, 0.15f, 0.0f), 0.025f, v4(0.98f, 0.44f, 0.52f, 0.85f), 0.9f);
+
+        hud->lab.enabled = 1; hud->lab.opacity = fade_in;
+        hud->lab.mode = LAB_HRTF_POLAR;
+        hud->lab.param1 = az;
+        hud->lab.title = "RADAR BINAURAL (HRTF 360°)";
+        hud->lab.badge = demo_on ? "CASQUE REQUIS 🎧" : "ITD + ILD";
+        hud->lab.footer = "2 haut-parleurs recréent un espace 3D complet";
+
+        if (demo_on) {
+            hud->demo_active = 1; hud->demo_opacity = 1.0f; hud->demo_progress = dprog;
+            hud->demo_title = "DÉMO AUDIO BINAURALE 360° · METTEZ UN CASQUE !";
+            if (dprog < 0.25f) hud->demo_stage_label = "Position : DEVANT → DROITE (retard oreille gauche)";
+            else if (dprog < 0.50f) hud->demo_stage_label = "Position : DROITE → DERRIÈRE (filtre pavillon arrière)";
+            else if (dprog < 0.75f) hud->demo_stage_label = "Position : DERRIÈRE → GAUCHE (retard oreille droite)";
+            else hud->demo_stage_label = "Position : GAUCHE → DEVANT (tour complet 360° !)";
+        }
+    } else {
+        // SC27_FINALE_JOURNEY: Full continuous chain side-by-side (RAM -> DAC/Class-D PCB -> Cutaway Speaker -> Air Waves)!
+        hud->act_badge = "CONCLUSION";
+        hud->headline_markup = "Des <span foreground='#38BDF8'>mathématiques</span> transformées en <span foreground='#FBBF24'>musique</span>";
+        hud->sub_pill_text = "RAM → Ring Buffer → DAC → Ampli → Force de Lorentz → Air → Tympan";
+
+        // 1) RAM stick at x = -4.8 (DRAM chips facing camera!)
+        Mat4 ram_xf = mat4_mul(mat4_translate(v3(-4.8f, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_y((float)M_PI), mat4_scale(v3(0.55f, 0.55f, 0.55f))));
+        for (int k = 0; k < 3; k++) bmesh_draw_part(vk, &s->elec, k, ram_xf, 1.0f);
+
+        // 2) Audio DAC + Class-D PCB at x = -1.2
+        Mat4 pcb_xf = mat4_mul(mat4_translate(v3(-1.2f, -0.2f, 0.0f)), mat4_scale(v3(0.62f, 0.62f, 0.62f)));
+        for (int k = 3; k < 14; k++) bmesh_draw_part(vk, &s->elec, k, pcb_xf, 1.0f);
+
+        // 3) Cutaway Blender Speaker Driver at x = +2.4
+        float exc = 0.18f * sinf(sec * 5.0f);
+        Mat4 spk_xf = mat4_mul(mat4_translate(v3(2.4f, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.85f, 0.85f, 0.85f))));
+        spk_draw_speaker_driver(vk, s, spk_xf, 1, exc, 0.0f, 0.45f);
+
+        // 4) Glowing golden note particle riding through the entire chain!
+        float u = clampf(lt / fmaxf(dur, 1.0f), 0.0f, 1.0f);
+        float note_x = -5.2f + 10.6f * u;
+        spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(note_x, 0.25f + 0.15f * sinf(sec * 8.0f), 0.55f)),
+                      mat4_scale(v3(0.18f, 0.18f, 0.18f))),
+                      v4(1.0f, 0.88f, 0.30f, 1.0f), v4(1.0f, 0.82f, 0.20f, 1.8f), v4(0.2f, 0.2f, 0, 0));
+
+        // 5) Radiating acoustic wave rings past x = +3.5
+        for (int r = 0; r < 5; r++) {
+            float prog = fmodf(sec * 0.9f + r / 5.0f, 1.0f);
+            float rad = 0.55f + prog * 1.1f;
+            Mat4 rm = mat4_mul(mat4_translate(v3(3.3f + prog * 2.6f, 0.0f, 0.0f)),
+                               mat4_mul(mat4_rotate_y((float)M_PI * 0.5f), mat4_scale(v3(rad, rad, 1.0f))));
+            spk_draw_prim(vk, s->m_torus, rm, v4(0.29f, 0.87f, 0.50f, (1.0f - prog) * 0.7f),
+                          v4(0.29f, 0.87f, 0.50f, 1.1f), v4(0.2f, 0.1f, 0, 1.0f));
+        }
+    }
+}
+
+void spk_scene_render_frame(SpkScene *s, VkEngine *vk, SpkHudCairo *hud, float sec, uint8_t **out_rgba) {
+    // Find active scene index from scenes_fr.json timeline
+    int sc_idx = SPK_SCENE_COUNT - 1;
+    for (int i = 0; i < SPK_SCENE_COUNT; i++) {
+        if (sec < s->scenes[i].end || i == SPK_SCENE_COUNT - 1) {
+            sc_idx = i;
+            break;
+        }
+    }
+    float lt = fmaxf(0.0f, sec - s->scenes[sc_idx].start);
+    float dur = fmaxf(0.5f, s->scenes[sc_idx].dur);
+
+    SpkHudState hst;
+    memset(&hst, 0, sizeof(hst));
+    hst.progress = clampf(sec / fmaxf(s->total_dur, 1.0f), 0.0f, 1.0f);
+    hst.head_opacity = smoothstepf(0.0f, 0.45f, lt) * (1.0f - smoothstepf(dur - 0.35f, dur, lt));
+    hst.sub_opacity = hst.head_opacity;
+
+    // Smooth dip-to-dark veil on scene transitions
+    float dim_in = 1.0f - smoothstepf(0.0f, 0.25f, lt);
+    float dim_out = (sc_idx < SPK_SCENE_COUNT - 1) ? smoothstepf(dur - 0.25f, dur, lt) : smoothstepf(dur - 0.9f, dur, lt);
+    hst.transition_dim = fmaxf(dim_in, dim_out) * 0.88f;
+
+    Mat4 vp;
+    Vec3 cam, tgt;
+    if (sc_idx <= 13) {
+        spk_render_sw_scene(s, vk, &hst, sc_idx, lt, dur, sec, &vp, &cam, &tgt);
+    } else {
+        spk_render_hw_scene(s, vk, &hst, sc_idx, lt, dur, sec, &vp, &cam, &tgt);
+    }
+
+    uint8_t *rgba = vk_engine_end_frame_readback(vk);
+    spk_hud_draw_and_composite(hud, rgba, &hst);
+    *out_rgba = rgba;
+}

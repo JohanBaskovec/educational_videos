@@ -1,0 +1,189 @@
+{
+  "title": "Comment fonctionnent les haut-parleurs et les casques audio ?",
+  "language": "fr",
+  "tts_model": "gemini-3.8-flash-tts",
+  "tts_voice": "fr-fr-tutor-6",
+  "style_prompt": "Voix de vulgarisateur scientifique francophone claire, posée, chaleureuse et dynamique, rythme fluide de documentaire YouTube éducatif, diction nette sur les termes techniques.",
+  "total_words": 2252,
+  "est_total_dur_sec": 813.6,
+  "segments": [
+    {
+      "id": "seg01_hook_act1",
+      "part": 1,
+      "scenes": [
+        "SC00_HOOK",
+        "SC01_AIR_MOLECULES",
+        "SC02_FREQ_AMP",
+        "SC03_FOURIER_SUPERPOSITION"
+      ],
+      "word_count": 316,
+      "est_dur_sec": 109.5,
+      "gap_after_sec": 3.8,
+      "gap_type": "demo1_fourier_additive",
+      "text": "Lancez un morceau de musique dans votre casque. Au même instant, vous entendez une voix, une guitare, une basse profonde et des cymbales brillantes. Pourtant, ouvrez un haut-parleur : il n'y a ni cordes, ni tambour, ni flûte. Juste une simple membrane qui ne sait faire qu'avancer et reculer.\n\nPlus fou encore : dans la mémoire de votre téléphone ou de votre ordinateur, toute cette chanson n'est qu'une banale liste de nombres. Comment une suite de chiffres et un simple cône collé à un aimant peuvent-ils recréer tout un orchestre ?\n\nSuivons le voyage complet d'un son, depuis les zéros et les uns en mémoire jusqu'aux vibrations qui frappent votre tympan.\n\nLe son n'est pas une matière invisible qui jaillit d'une enceinte : c'est une vague de pression dans l'air.\n\nQuand une membrane avance, elle comprime les molécules d'air devant elle. Quand elle recule, elle crée une dépression. Chaque molécule bouscule sa voisine, et l'onde file à trois cent quarante-trois mètres par seconde. Regardez cette molécule dorée : elle ne traverse jamais la pièce, elle vibre simplement sur place. Mesurée au fil du temps en un point fixe, cette alternance de compressions et de dépressions dessine une onde sonore.\n\nCette onde a deux paramètres clés. La fréquence, en hertz, compte les allers-retours par seconde : vingt hertz donnent une basse profonde, dix mille hertz un son aigu cristallin. Notre oreille perçoit de vingt à vingt mille hertz. L'amplitude, elle, représente la force de la poussée : plus la vague est haute, plus le volume en décibels est élevé.\n\nMais comment une seule courbe peut-elle contenir plusieurs instruments ? Par superposition. Dans l'air, deux ondes qui se croisent ne se bloquent pas : leurs pressions s'additionnent. Un son pur à deux cent vingt hertz est une vague lisse, mais un vrai instrument y superpose des multiples appelés harmoniques qui forgent son timbre. Écoutez-les s'empiler une par une."
+    },
+    {
+      "id": "seg02_act1_end",
+      "part": 1,
+      "scenes": [
+        "SC03_FOURIER_SUPERPOSITION"
+      ],
+      "word_count": 37,
+      "est_dur_sec": 12.8,
+      "gap_after_sec": 0.7,
+      "gap_type": "act_transition",
+      "text": "Ajoutez une voix, une guitare et une batterie : leurs pressions se fondent toutes en une unique courbe somme. Votre haut-parleur n'a besoin que de reproduire cette seule trajectoire ; votre cerveau démêle ensuite instantanément chaque instrument."
+    },
+    {
+      "id": "seg03_act2_sampling",
+      "part": 1,
+      "scenes": [
+        "SC04_SAMPLING_NYQUIST",
+        "SC05_QUANTIZATION_BITS"
+      ],
+      "word_count": 222,
+      "est_dur_sec": 76.9,
+      "gap_after_sec": 4.8,
+      "gap_type": "demo2_aliasing_bitcrush",
+      "text": "Passons côté logiciel. Une onde réelle est continue, mais un ordinateur ne stocke que des nombres finis. Pour numériser un son, on utilise deux étapes : l'échantillonnage et la quantification.\n\nL'échantillonnage mesure la hauteur de la vague à cadence fixe, comme les images d'un film. Sur un CD, on prend quarante-quatre mille cent mesures par seconde ; en studio et en vidéo, quarante-huit mille. Pourquoi ? Selon le théorème de Nyquist-Shannon, il faut échantillonner au moins deux fois plus vite que la plus haute fréquence voulue. Pour couvrir les vingt mille hertz humains, quarante-quatre mille cent hertz suffisent pour reconstruire le signal sans perte. Trop lent, et les aigus se déguisent en fausses notes graves métalliques : c'est l'aliasing, comme une roue de voiture qui semble tourner à l'envers en vidéo.\n\nEnsuite, la quantification arrondit chaque mesure au barreau numérique le plus proche. En huit bits, on n'a que deux cent cinquante-six niveaux : les arrondis créent un souffle audible, le bruit de quantification. En seize bits, on passe à soixante-cinq mille cinq cent trente-six niveaux, des entiers de moins trente-deux mille sept cent soixante-huit à plus trente-deux mille sept cent soixante-sept. En studio vingt-quatre bits, plus de seize millions de niveaux.\n\nÉcoutez la différence en direct : un extrait normal, puis réduit à six kilohertz, et enfin écrasé en trois bits."
+    },
+    {
+      "id": "seg04_act2_formats",
+      "part": 1,
+      "scenes": [
+        "SC05_QUANTIZATION_BITS",
+        "SC06_PCM_MEMORY",
+        "SC07_COMPRESSION_MP3",
+        "SC08_OS_MIXER_QUIZ1"
+      ],
+      "word_count": 207,
+      "est_dur_sec": 71.8,
+      "gap_after_sec": 3.5,
+      "gap_type": "quiz1_clipping",
+      "text": "Un fichier WAV non compressé en mémoire, c'est exactement cela : du P-C-M brut. Un simple tableau d'entiers entrelacés — un nombre pour l'oreille gauche, un pour la droite — quarante-huit mille fois par seconde, soit dix mégaoctets par minute en qualité CD.\n\nPour le streaming, on compresse ce tableau. Les formats sans perte comme le FLAC repèrent les régularités mathématiques pour diviser la taille par deux sans perdre un seul bit.\n\nLes formats avec perte — MP3, AAC ou Opus — exploitent la psychoacoustique, les limites de notre propre oreille. Quand un son fort retentit à une fréquence, votre cerveau devient temporairement sourd aux sons faibles juste à côté : c'est l'effet de masquage. L'algorithme supprime ces fréquences inaudibles et divise le poids du fichier par dix presque sans différence perceptible.\n\nÀ la lecture, le logiciel décompresse le fichier en P-C-M brut. Si vous avez un jeu, de la musique et un appel ouverts ensemble, le système d'exploitation convertit chaque flux en nombres décimaux entre moins un et plus un, puis les additionne simplement, échantillon par échantillon.\n\nPremière énigme : que se passe-t-il si deux sons forts s'additionnent et dépassent la limite maximale de plus un avant d'atteindre la carte son ? Trois secondes pour deviner."
+    },
+    {
+      "id": "seg05_act2_quiz1_ans",
+      "part": 1,
+      "scenes": [
+        "SC08_OS_MIXER_QUIZ1",
+        "SC09_RING_BUFFER_DMA"
+      ],
+      "word_count": 127,
+      "est_dur_sec": 44.0,
+      "gap_after_sec": 0.8,
+      "gap_type": "part_or_act_transition",
+      "text": "Le système tranche net tout ce qui dépasse. Le sommet rond de l'onde devient un plateau tout plat : c'est l'écrêtage numérique, ou clipping. Ces angles brutaux injectent aussitôt des harmoniques stridentes : la fameuse saturation qui gratte les oreilles.\n\nDernière étape logicielle : le tampon circulaire, ou ring buffer. Votre processeur travaille par à-coups entre l'affichage, le réseau et vos applications. La carte son, elle, exige un nouvel échantillon toutes les vingt microsecondes, sans jamais attendre.\n\nLe processeur remplit donc en avance un petit anneau en mémoire contenant quelques millisecondes d'audio, tandis qu'un contrôleur matériel appelé D-M-A le vide à cadence parfaite. Si votre ordinateur sature trop longtemps, l'anneau se vide : c'est un buffer underrun, et vous entendez immédiatement un clic ou un grésillement sec."
+    },
+    {
+      "id": "seg06_act3_dac",
+      "part": 1,
+      "scenes": [
+        "SC10_I2S_CLOCK",
+        "SC11_DAC_RECONSTRUCTION",
+        "SC12_AMP_CLASS_AB",
+        "SC13_AMP_CLASS_D"
+      ],
+      "word_count": 305,
+      "est_dur_sec": 105.7,
+      "gap_after_sec": 0.7,
+      "gap_type": "act_transition",
+      "text": "Nos nombres quittent enfin la mémoire sur un bus série dédié, souvent appelé I-deux-S, rythmé par une horloge à quartz ultra-précise. Chaque battement d'horloge garantit que chaque échantillon est converti à la microseconde exacte.\n\nVoici le traducteur : le D-A-C, convertisseur numérique-analogique. Dans une architecture classique en échelle R-deux-R, chaque bit actionne un interrupteur qui ajoute la moitié de la tension du bit précédent pour former la tension voulue. Les smartphones modernes utilisent plutôt des puces Sigma-Delta : elles basculent un seul bit des millions de fois par seconde et en tirent la moyenne.\n\nCassons au passage un mythe très répandu : non, le son numérique ne sort pas en « escalier » crénelé ! Juste après la conversion, un filtre passe-bas de reconstruction supprime toutes les fréquences au-dessus de vingt kilohertz — exactement les angles vifs des marches. Mathématiquement, une seule courbe lisse peut passer par ces points : l'onde analogique reconstruite est parfaitement fluide.\n\nCe signal reste pourtant minuscule — un ou deux volts, quelques milliwatts — bien trop faible pour bouger un haut-parleur. L'amplificateur prend le relais : telle une valve branchée sur l'alimentation, ses transistors utilisent le petit signal du D-A-C pour sculpter un courant puissant de forme identique. En classe A-B classique, c'est très fidèle, mais une grande partie de l'énergie se perd en chaleur.\n\nC'est pourquoi smartphones, enceintes Bluetooth et amplis modernes adoptent la classe D. Ici, les transistors ne restent jamais à moitié ouverts : ils commutent des centaines de milliers de fois par seconde entre zéro et cent pour cent. Plus le son est fort, plus les impulsions restent larges : c'est la modulation P-W-M. Un transistor totalement ouvert ou fermé ne chauffe presque pas, ce qui porte le rendement au-delà de quatre-vingt-dix pour cent. Un petit filtre bobine-condensateur lisse ensuite ces impulsions en une puissante onde sonore."
+    },
+    {
+      "id": "seg07_act4_speaker",
+      "part": 2,
+      "scenes": [
+        "SC14_SPEAKER_EXPLODED",
+        "SC15_LORENTZ_VOICE_COIL",
+        "SC16_SUSPENSION_CONE",
+        "SC17_WOOFER_TWEETER_CROSSOVER"
+      ],
+      "word_count": 316,
+      "est_dur_sec": 109.5,
+      "gap_after_sec": 4.5,
+      "gap_type": "demo3_crossover_split",
+      "text": "Ce courant alternatif arrive enfin au haut-parleur. Ouvrons un transducteur électrodynamique pour voir comment l'électricité devient mouvement.\n\nÀ l'arrière, un aimant permanent en ferrite ou en néodyme et des pièces en acier concentrent un champ magnétique intense dans une fente circulaire minuscule : l'entrefer. Glissée à l'intérieur, sans toucher les bords, se trouve un cylindre léger entouré de fil de cuivre : la bobine mobile, collée au fond du cône.\n\nVoici la magie de l'électromagnétisme. Le champ magnétique traverse perpendiculairement les spires de cuivre. Dès que le courant circule dans la bobine, la force de Lorentz la pousse dans l'axe. Dans un sens, le cône avance et comprime l'air ; quand le courant s'inverse, il recule et crée une dépression. Deux fois plus de courant donne deux fois plus de force : le cône recopie ainsi vos nombres en mémoire au micron près.\n\nPour éviter que la bobine ne frotte contre l'aimant, deux suspensions la gardent parfaitement centrée : le spider en tissu ondulé à l'arrière, et le surround en caoutchouc sur le pourtour. Ensemble, ils forment un ressort précis qui ramène toujours la membrane au centre.\n\nLe cône, lui, doit être à la fois ultra-léger pour accélérer instantanément et ultra-rigide pour bouger d'un bloc sans se déformer — d'où l'usage de papier traité, de Kevlar, d'aluminium ou de béryllium.\n\nUn seul haut-parleur peine pourtant à couvrir toutes les fréquences. Un grand cône déplace beaucoup d'air pour les basses à quarante hertz, mais il est trop lourd pour vibrer vingt mille fois par seconde. À l'inverse, un minuscule dôme léger brille dans les aigus, mais manque de surface pour les graves.\n\nLes enceintes divisent donc le travail entre un woofer et un tweeter, aiguillés par un filtre appelé crossover : un condensateur laisse passer les aigus vers le tweeter en bloquant les graves, tandis qu'une bobine dirige les graves vers le woofer. Écoutez-les séparément, puis ensemble."
+    },
+    {
+      "id": "seg08_act4_quiz2_ask",
+      "part": 2,
+      "scenes": [
+        "SC17_WOOFER_TWEETER_CROSSOVER",
+        "SC18_ACOUSTIC_SHORT_QUIZ2"
+      ],
+      "word_count": 34,
+      "est_dur_sec": 11.8,
+      "gap_after_sec": 3.5,
+      "gap_type": "quiz2_acoustic_short",
+      "text": "Deuxième énigme : retirez ce haut-parleur de sa boîte en bois et faites-le jouer nu sur une table. Les basses deviennent-elles plus fortes sans obstacle, ou disparaissent-elles presque complètement ? Trois secondes pour deviner."
+    },
+    {
+      "id": "seg09_act4_enclosure",
+      "part": 2,
+      "scenes": [
+        "SC18_ACOUSTIC_SHORT_QUIZ2",
+        "SC19_ENCLOSURE_BASS_REFLEX"
+      ],
+      "word_count": 108,
+      "est_dur_sec": 37.4,
+      "gap_after_sec": 0.7,
+      "gap_type": "act_transition",
+      "text": "Elles disparaissent presque totalement ! Quand le cône avance, il crée une surpression devant et une dépression identique derrière. Aux basses fréquences, l'air comprimé contourne aussitôt le bord pour combler le vide arrière : les deux ondes s'annulent. C'est un court-circuit acoustique.\n\nD'où l'utilité vitale du caisson. Une enceinte close emprisonne simplement l'onde arrière et l'absorbe dans de la laine acoustique. L'enceinte bass-reflex ajoute un tunnel calibré, l'évent : la colonne d'air dedans agit comme un ressort — un résonateur de Helmholtz, comme quand vous soufflez sur une bouteille. À sa fréquence d'accord, elle renvoie l'onde arrière vers l'avant en rythme avec le cône, renforçant naturellement les graves."
+    },
+    {
+      "id": "seg10_act5_headphones",
+      "part": 2,
+      "scenes": [
+        "SC20_PRESSURE_CHAMBER",
+        "SC21_PLANAR_MAGNETIC",
+        "SC22_BALANCED_ARMATURE",
+        "SC23_OPEN_VS_CLOSED"
+      ],
+      "word_count": 245,
+      "est_dur_sec": 84.9,
+      "gap_after_sec": 0.7,
+      "gap_type": "act_transition",
+      "text": "Alors comment un minuscule écouteur de dix millimètres descend-il à vingt hertz sans un énorme caisson ? Grâce à l'étanchéité. Dans un salon, une enceinte doit pousser des dizaines de milliers de litres d'air. Dans un écouteur bien scellé, la membrane ne comprime que quelques millilitres d'air piégés contre votre tympan. Dans cette minuscule chambre de pression, un mouvement imperceptible suffit à créer des basses profondes — et la moindre fuite d'air fait aussitôt chuter les graves.\n\nCette petite échelle permet des architectures exotiques. Les casques planaires-magnétiques remplacent le cône par un film plus fin qu'un cheveu, sur lequel est imprimé un circuit conducteur en zigzag, pris en sandwich entre deux grilles d'aimants. Toute la surface reçoit la force de Lorentz en même temps : la membrane reste parfaitement plate, avec une distorsion infime et une précision remarquable.\n\nDans les intra-auriculaires professionnels, on trouve aussi l'armature équilibrée : dans un boîtier grand comme un grain de riz, une languette magnétique suspendue dans une bobine bascule comme une micro-balançoire pour animer une petite membrane. Certains écouteurs en logent jusqu'à huit par oreille, chacun dédié à sa propre bande de fréquences.\n\nEnfin, la coque du casque joue le rôle du caisson. Un casque fermé isole du bruit extérieur et renforce les graves, au prix de réflexions internes dans la coque. Un casque ouvert remplace la coque par une grille ajourée : l'onde arrière s'échappe librement, offrant un son beaucoup plus naturel et aéré, mais sans aucune isolation."
+    },
+    {
+      "id": "seg11_act6_anc",
+      "part": 2,
+      "scenes": [
+        "SC24_ANC_PHASE"
+      ],
+      "word_count": 81,
+      "est_dur_sec": 28.1,
+      "gap_after_sec": 3.8,
+      "gap_type": "demo4_anc_cancellation",
+      "text": "Les casques modernes sont devenus de vrais mini-ordinateurs acoustiques, à commencer par la réduction de bruit active, ou A-N-C.\n\nDes micros externes écoutent le bruit ambiant, comme un moteur d'avion. En quelques microsecondes, une puce D-S-P génère l'onde exactement inverse, déphasée de cent quatre-vingts degrés : surpression contre dépression. Devant votre tympan, les deux ondes s'additionnent pour donner zéro : c'est une interférence destructive, affinée en continu par un micro interne. Écoutez le bruit s'effacer au moment où les ondes s'alignent."
+    },
+    {
+      "id": "seg12_act6_bt_spatial",
+      "part": 2,
+      "scenes": [
+        "SC24_ANC_PHASE",
+        "SC25_BLUETOOTH_CODECS",
+        "SC26_SPATIAL_HRTF"
+      ],
+      "word_count": 181,
+      "est_dur_sec": 62.7,
+      "gap_after_sec": 4.2,
+      "gap_type": "demo5_binaural_360",
+      "text": "L'A-N-C excelle ainsi sur les bruits graves et constants, mais laisse passer une voix ou un claquement soudain, trop rapides et imprévisibles pour être annulés à temps.\n\nDans un casque Bluetooth, la prouesse est double : il ne reçoit pas d'onde analogique par un câble, mais des paquets numériques compressés par ondes radio — en S-B-C, A-A-C ou L-D-A-C — ce qui explique la légère latence en jeu. Juste contre votre oreille, il embarque donc une antenne, un décodeur, un D-A-C, un ampli classe D et une batterie.\n\nDernière illusion : comment deux simples écouteurs peuvent-ils placer un son derrière vous ou au-dessus de votre tête ? Votre cerveau utilise trois indices : un son venant de droite atteint l'oreille droite quelques centaines de microsecondes avant la gauche, légèrement plus fort à cause de l'ombre de votre tête, et surtout filtré de façon unique par les plis de votre pavillon d'oreille — la fonction H-R-T-F. En appliquant ces micro-retards et ces filtres par logiciel, on trompe totalement votre perception. Avec un casque, écoutez ce son faire le tour de votre tête."
+    },
+    {
+      "id": "seg13_finale",
+      "part": 2,
+      "scenes": [
+        "SC26_SPATIAL_HRTF",
+        "SC27_FINALE_JOURNEY"
+      ],
+      "word_count": 73,
+      "est_dur_sec": 25.3,
+      "gap_after_sec": 1.5,
+      "gap_type": "outro",
+      "text": "La prochaine fois que vous lancerez un morceau, imaginez cette chorégraphie qui se joue quarante-huit mille fois par seconde : des nombres en mémoire vive décodés, mixés, tamponnés, traduits en tension lisse par un D-A-C, gonflés par un amplificateur, puis convertis par l'électromagnétisme en vibrations microscopiques d'une bobine de cuivre. Une simple membrane qui pousse l'air avec assez de précision pour réveiller tout un orchestre dans votre esprit. Des mathématiques transformées en musique."
+    }
+  ]
+}

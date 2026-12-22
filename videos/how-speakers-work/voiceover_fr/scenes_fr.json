@@ -1,0 +1,238 @@
+{
+  "total_dur": 826.374,
+  "scenes": [
+    {
+      "idx": 0,
+      "id": "SC00_HOOK",
+      "start": 0.0,
+      "end": 39.4,
+      "dur": 39.4
+    },
+    {
+      "idx": 1,
+      "id": "SC01_AIR_MOLECULES",
+      "start": 39.4,
+      "end": 69.08,
+      "dur": 29.68
+    },
+    {
+      "idx": 2,
+      "id": "SC02_FREQ_AMP",
+      "start": 69.08,
+      "end": 91.3,
+      "dur": 22.22
+    },
+    {
+      "idx": 3,
+      "id": "SC03_FOURIER_SUPERPOSITION",
+      "start": 91.3,
+      "end": 127.098,
+      "dur": 35.798
+    },
+    {
+      "idx": 4,
+      "id": "SC04_SAMPLING_NYQUIST",
+      "start": 127.098,
+      "end": 170.5,
+      "dur": 43.402
+    },
+    {
+      "idx": 5,
+      "id": "SC05_QUANTIZATION_BITS",
+      "start": 170.5,
+      "end": 208.528,
+      "dur": 38.028
+    },
+    {
+      "idx": 6,
+      "id": "SC06_PCM_MEMORY",
+      "start": 208.528,
+      "end": 224.96,
+      "dur": 16.432
+    },
+    {
+      "idx": 7,
+      "id": "SC07_COMPRESSION_MP3",
+      "start": 224.96,
+      "end": 259.54,
+      "dur": 34.58
+    },
+    {
+      "idx": 8,
+      "id": "SC08_OS_MIXER_QUIZ1",
+      "start": 259.54,
+      "end": 303.66,
+      "dur": 44.12
+    },
+    {
+      "idx": 9,
+      "id": "SC09_RING_BUFFER_DMA",
+      "start": 303.66,
+      "end": 335.038,
+      "dur": 31.378
+    },
+    {
+      "idx": 10,
+      "id": "SC10_I2S_CLOCK",
+      "start": 335.038,
+      "end": 345.88,
+      "dur": 10.842
+    },
+    {
+      "idx": 11,
+      "id": "SC11_DAC_RECONSTRUCTION",
+      "start": 345.88,
+      "end": 387.82,
+      "dur": 41.94
+    },
+    {
+      "idx": 12,
+      "id": "SC12_AMP_CLASS_AB",
+      "start": 387.82,
+      "end": 401.28,
+      "dur": 13.46
+    },
+    {
+      "idx": 13,
+      "id": "SC13_AMP_CLASS_D",
+      "start": 401.28,
+      "end": 435.608,
+      "dur": 34.328
+    },
+    {
+      "idx": 14,
+      "id": "SC14_SPEAKER_EXPLODED",
+      "start": 435.608,
+      "end": 463.08,
+      "dur": 27.472
+    },
+    {
+      "idx": 15,
+      "id": "SC15_LORENTZ_VOICE_COIL",
+      "start": 463.08,
+      "end": 489.82,
+      "dur": 26.74
+    },
+    {
+      "idx": 16,
+      "id": "SC16_SUSPENSION_CONE",
+      "start": 489.82,
+      "end": 518.22,
+      "dur": 28.4
+    },
+    {
+      "idx": 17,
+      "id": "SC17_WOOFER_TWEETER_CROSSOVER",
+      "start": 518.22,
+      "end": 555.458,
+      "dur": 37.238
+    },
+    {
+      "idx": 18,
+      "id": "SC18_ACOUSTIC_SHORT_QUIZ2",
+      "start": 555.458,
+      "end": 590.78,
+      "dur": 35.322
+    },
+    {
+      "idx": 19,
+      "id": "SC19_ENCLOSURE_BASS_REFLEX",
+      "start": 590.78,
+      "end": 616.668,
+      "dur": 25.888
+    },
+    {
+      "idx": 20,
+      "id": "SC20_PRESSURE_CHAMBER",
+      "start": 616.668,
+      "end": 643.84,
+      "dur": 27.172
+    },
+    {
+      "idx": 21,
+      "id": "SC21_PLANAR_MAGNETIC",
+      "start": 643.84,
+      "end": 665.64,
+      "dur": 21.8
+    },
+    {
+      "idx": 22,
+      "id": "SC22_BALANCED_ARMATURE",
+      "start": 665.64,
+      "end": 678.9,
+      "dur": 13.26
+    },
+    {
+      "idx": 23,
+      "id": "SC23_OPEN_VS_CLOSED",
+      "start": 678.9,
+      "end": 698.454,
+      "dur": 19.554
+    },
+    {
+      "idx": 24,
+      "id": "SC24_ANC_PHASE",
+      "start": 698.454,
+      "end": 739.2,
+      "dur": 40.746
+    },
+    {
+      "idx": 25,
+      "id": "SC25_BLUETOOTH_CODECS",
+      "start": 739.2,
+      "end": 760.58,
+      "dur": 21.38
+    },
+    {
+      "idx": 26,
+      "id": "SC26_SPATIAL_HRTF",
+      "start": 760.58,
+      "end": 797.754,
+      "dur": 37.174
+    },
+    {
+      "idx": 27,
+      "id": "SC27_FINALE_JOURNEY",
+      "start": 797.754,
+      "end": 826.374,
+      "dur": 28.62
+    }
+  ],
+  "events": {
+    "demo1_fourier_additive": {
+      "start": 109.048,
+      "end": 112.848,
+      "dur": 3.8
+    },
+    "demo2_aliasing_bitcrush": {
+      "start": 203.728,
+      "end": 208.528,
+      "dur": 4.8
+    },
+    "quiz1_clipping": {
+      "start": 285.838,
+      "end": 289.338,
+      "dur": 3.5
+    },
+    "demo3_crossover_split": {
+      "start": 550.958,
+      "end": 555.458,
+      "dur": 4.5
+    },
+    "quiz2_acoustic_short": {
+      "start": 568.588,
+      "end": 572.088,
+      "dur": 3.5
+    },
+    "demo4_anc_cancellation": {
+      "start": 727.304,
+      "end": 731.104,
+      "dur": 3.8
+    },
+    "demo5_binaural_360": {
+      "start": 793.554,
+      "end": 797.754,
+      "dur": 4.2
+    }
+  }
+}
