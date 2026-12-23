@@ -71,7 +71,7 @@ Ensuite, la quantification arrondit chaque mesure au barreau numérique le plus 
 ### `SC06_PCM_MEMORY` · Le format PCM en RAM (`seg04_act2_formats`)
 > **3D Blender :** Barrette de RAM ouverte révélant un flux entrelacé `[G][D][G][D]` (bleu/orange) avec valeurs hexadécimales et décimales dans le HUD.
 
-Un fichier WAV non compressé en mémoire, c'est exactement cela : du P-C-M brut. Un simple tableau d'entiers entrelacés — un nombre pour l'oreille gauche, un pour la droite — quarante-huit mille fois par seconde, soit dix mégaoctets par minute en qualité CD.
+Un fichier WAV non compressé en mémoire, c'est exactement cela : du P-C-M brut. Un simple tableau d'entiers entrelacés — un nombre pour l'oreille gauche, un pour la droite — quarante-quatre mille cent fois par seconde, soit environ dix méga-octets par minute en qualité CD.
 
 ### `SC07_COMPRESSION_MP3` · FLAC vs MP3 / AAC / Opus (`seg04_act2_formats`)
 > **3D Blender :** Spectre FFT 3D : un pic puissant projette une courbe d'ombre psychoacoustique qui efface les petites barres voisines pendant que le fichier passe de `10 Mo` à `1 Mo`.
@@ -124,7 +124,7 @@ Ce signal reste pourtant minuscule — un ou deux volts, quelques milliwatts —
 ### `SC13_AMP_CLASS_D` · L'amplificateur Classe D (`seg06_act3_dac`)
 > **3D Blender :** Deux MOSFET commutant à 400 kHz en impulsions PWM de largeur variable, suivis d'une bobine de cuivre et d'un condensateur qui lissent le signal en onde audio puissante.
 
-C'est pourquoi smartphones, enceintes Bluetooth et amplis modernes adoptent la classe D. Ici, les transistors ne restent jamais à moitié ouverts : ils commutent des centaines de milliers de fois par seconde entre zéro et cent pour cent. Plus le son est fort, plus les impulsions restent larges : c'est la modulation P-W-M. Un transistor totalement ouvert ou fermé ne chauffe presque pas, ce qui porte le rendement au-delà de quatre-vingt-dix pour cent. Un petit filtre bobine-condensateur lisse ensuite ces impulsions en une puissante onde sonore.
+C'est pourquoi smartphones, enceintes Bluetooth et amplis modernes adoptent la classe D. Ici, les transistors ne restent jamais à moitié ouverts : ils commutent des centaines de milliers de fois par seconde entre zéro et cent pour cent. Plus la tension du signal monte, plus les impulsions s'élargissent ; quand elle descend, elles rétrécissent : c'est la modulation P-W-M. Un transistor totalement ouvert ou fermé ne chauffe presque pas, ce qui porte le rendement au-delà de quatre-vingt-dix pour cent. Un petit filtre bobine-condensateur lisse ensuite ces impulsions en une puissante onde sonore.
 
 ---
 
@@ -144,7 +144,7 @@ Ce courant alternatif arrive enfin au haut-parleur. Ouvrons un transducteur éle
 ### `SC15_LORENTZ_VOICE_COIL` · Force de Lorentz dans la bobine (`seg07_act4_speaker`)
 > **3D Blender :** Coupe transversale : lignes de champ magnétique radiales (cyan) traversant les spires de cuivre. Courant alternatif (flèches or) → vecteurs verts de force de Lorentz poussant et tirant la bobine en rythme avec l'oscilloscope.
 
-Voici la magie de l'électromagnétisme. Le champ magnétique traverse perpendiculairement les spires de cuivre. Dès que le courant circule dans la bobine, la force de Lorentz la pousse dans l'axe. Dans un sens, le cône avance et comprime l'air ; quand le courant s'inverse, il recule et crée une dépression. Deux fois plus de courant donne deux fois plus de force : le cône recopie ainsi vos nombres en mémoire au micron près.
+Voici la magie de l'électromagnétisme. Le champ magnétique traverse perpendiculairement les spires de cuivre. Dès que le courant circule dans la bobine, la force de Lorentz la pousse dans l'axe. Dans un sens, le cône avance et comprime l'air ; quand le courant s'inverse, il recule et crée une dépression. Deux fois plus de courant donne deux fois plus de force pour accélérer la membrane : l'onde sonore recopie ainsi vos nombres en mémoire avec une précision microscopique.
 
 ### `SC16_SUSPENSION_CONE` · Spider, Surround et matériaux du cône (`seg07_act4_speaker`)
 > **3D Blender :** Zoom sur la flexion axiale du spider ondulé et du surround en caoutchouc. Comparaison entre un cône mou qui ondule en « break-up » et un cône rigide en piston.
@@ -178,7 +178,7 @@ Elles disparaissent presque totalement ! Quand le cône avance, il crée une sur
 ### `SC19_ENCLOSURE_BASS_REFLEX` · Caisson clos vs Bass-Reflex (`seg09_act4_enclosure`)
 > **3D Blender :** Split-screen en coupe : à gauche caisson clos rempli de laine amortissante ; à droite enceinte Bass-Reflex avec tube d'évent où l'air résonne et ressort en phase avec la membrane.
 
-D'où l'utilité vitale du caisson. Une enceinte close emprisonne simplement l'onde arrière et l'absorbe dans de la laine acoustique. L'enceinte bass-reflex ajoute un tunnel calibré, l'évent : la colonne d'air dedans agit comme un ressort — un résonateur de Helmholtz, comme quand vous soufflez sur une bouteille. À sa fréquence d'accord, elle renvoie l'onde arrière vers l'avant en rythme avec le cône, renforçant naturellement les graves.
+D'où l'utilité vitale du caisson. Une enceinte close emprisonne simplement l'onde arrière et l'absorbe dans de la laine acoustique. L'enceinte bass-reflex ajoute un tunnel calibré, l'évent : la colonne d'air à l'intérieur oscille comme une masse sur le ressort d'air du caisson — un résonateur de Helmholtz, comme quand vous soufflez sur une bouteille. À sa fréquence d'accord, elle renvoie l'onde arrière vers l'avant en rythme avec le cône, renforçant naturellement les graves.
 
 ---
 

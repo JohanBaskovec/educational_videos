@@ -1,10 +1,16 @@
 {
-  "total_dur": 826.374,
+  "total_dur": 832.66,
   "sample_rate": 24000,
   "voice": "fr-fr-tutor-6",
   "model": "gemini-3.8-flash-tts",
   "segments": {
     "seg01_hook_act1": {
+      "start": 0.0,
+      "dur": 109.82,
+      "end": 109.82,
+      "gap_after": 3.8,
+      "gap_start": 109.82,
+      "gap_end": 113.62,
       "part": 1,
       "scenes": [
         "SC00_HOOK",
@@ -12,42 +18,42 @@
         "SC02_FREQ_AMP",
         "SC03_FOURIER_SUPERPOSITION"
       ],
-      "start": 0.0,
-      "dur": 109.048,
-      "end": 109.048,
-      "gap_after": 3.8,
-      "gap_type": "demo1_fourier_additive",
-      "gap_start": 109.048,
-      "gap_end": 112.848
+      "gap_type": "demo1_fourier_additive"
     },
     "seg02_act1_end": {
+      "start": 113.62,
+      "dur": 13.35,
+      "end": 126.97,
+      "gap_after": 0.7,
+      "gap_start": 126.97,
+      "gap_end": 127.67,
       "part": 1,
       "scenes": [
         "SC03_FOURIER_SUPERPOSITION"
       ],
-      "start": 112.848,
-      "dur": 13.55,
-      "end": 126.398,
-      "gap_after": 0.7,
-      "gap_type": "act_transition",
-      "gap_start": 126.398,
-      "gap_end": 127.098
+      "gap_type": "act_transition"
     },
     "seg03_act2_sampling": {
+      "start": 127.67,
+      "dur": 76.22,
+      "end": 203.89,
+      "gap_after": 4.8,
+      "gap_start": 203.89,
+      "gap_end": 208.69,
       "part": 1,
       "scenes": [
         "SC04_SAMPLING_NYQUIST",
         "SC05_QUANTIZATION_BITS"
       ],
-      "start": 127.098,
-      "dur": 76.63,
-      "end": 203.728,
-      "gap_after": 4.8,
-      "gap_type": "demo2_aliasing_bitcrush",
-      "gap_start": 203.728,
-      "gap_end": 208.528
+      "gap_type": "demo2_aliasing_bitcrush"
     },
     "seg04_act2_formats": {
+      "start": 208.69,
+      "dur": 69.59,
+      "end": 278.28,
+      "gap_after": 3.5,
+      "gap_start": 278.28,
+      "gap_end": 281.78,
       "part": 1,
       "scenes": [
         "SC05_QUANTIZATION_BITS",
@@ -55,29 +61,29 @@
         "SC07_COMPRESSION_MP3",
         "SC08_OS_MIXER_QUIZ1"
       ],
-      "start": 208.528,
-      "dur": 77.31,
-      "end": 285.838,
-      "gap_after": 3.5,
-      "gap_type": "quiz1_clipping",
-      "gap_start": 285.838,
-      "gap_end": 289.338
+      "gap_type": "quiz1_clipping"
     },
     "seg05_act2_quiz1_ans": {
+      "start": 281.78,
+      "dur": 45.74,
+      "end": 327.52,
+      "gap_after": 0.8,
+      "gap_start": 327.52,
+      "gap_end": 328.32,
       "part": 1,
       "scenes": [
         "SC08_OS_MIXER_QUIZ1",
         "SC09_RING_BUFFER_DMA"
       ],
-      "start": 289.338,
-      "dur": 44.9,
-      "end": 334.238,
-      "gap_after": 0.8,
-      "gap_type": "part_or_act_transition",
-      "gap_start": 334.238,
-      "gap_end": 335.038
+      "gap_type": "part_or_act_transition"
     },
     "seg06_act3_dac": {
+      "start": 328.32,
+      "dur": 110.69,
+      "end": 439.01,
+      "gap_after": 0.7,
+      "gap_start": 439.01,
+      "gap_end": 439.71,
       "part": 1,
       "scenes": [
         "SC10_I2S_CLOCK",
@@ -85,15 +91,15 @@
         "SC12_AMP_CLASS_AB",
         "SC13_AMP_CLASS_D"
       ],
-      "start": 335.038,
-      "dur": 99.87,
-      "end": 434.908,
-      "gap_after": 0.7,
-      "gap_type": "act_transition",
-      "gap_start": 434.908,
-      "gap_end": 435.608
+      "gap_type": "act_transition"
     },
     "seg07_act4_speaker": {
+      "start": 439.71,
+      "dur": 117.15,
+      "end": 556.86,
+      "gap_after": 4.5,
+      "gap_start": 556.86,
+      "gap_end": 561.36,
       "part": 2,
       "scenes": [
         "SC14_SPEAKER_EXPLODED",
@@ -101,43 +107,43 @@
         "SC16_SUSPENSION_CONE",
         "SC17_WOOFER_TWEETER_CROSSOVER"
       ],
-      "start": 435.608,
-      "dur": 115.35,
-      "end": 550.958,
-      "gap_after": 4.5,
-      "gap_type": "demo3_crossover_split",
-      "gap_start": 550.958,
-      "gap_end": 555.458
+      "gap_type": "demo3_crossover_split"
     },
     "seg08_act4_quiz2_ask": {
+      "start": 561.36,
+      "dur": 13.55,
+      "end": 574.91,
+      "gap_after": 3.5,
+      "gap_start": 574.91,
+      "gap_end": 578.41,
       "part": 2,
       "scenes": [
         "SC17_WOOFER_TWEETER_CROSSOVER",
         "SC18_ACOUSTIC_SHORT_QUIZ2"
       ],
-      "start": 555.458,
-      "dur": 13.13,
-      "end": 568.588,
-      "gap_after": 3.5,
-      "gap_type": "quiz2_acoustic_short",
-      "gap_start": 568.588,
-      "gap_end": 572.088
+      "gap_type": "quiz2_acoustic_short"
     },
     "seg09_act4_enclosure": {
+      "start": 578.41,
+      "dur": 40.02,
+      "end": 618.43,
+      "gap_after": 0.7,
+      "gap_start": 618.43,
+      "gap_end": 619.13,
       "part": 2,
       "scenes": [
         "SC18_ACOUSTIC_SHORT_QUIZ2",
         "SC19_ENCLOSURE_BASS_REFLEX"
       ],
-      "start": 572.088,
-      "dur": 43.88,
-      "end": 615.968,
-      "gap_after": 0.7,
-      "gap_type": "act_transition",
-      "gap_start": 615.968,
-      "gap_end": 616.668
+      "gap_type": "act_transition"
     },
     "seg10_act5_headphones": {
+      "start": 619.13,
+      "dur": 79.99,
+      "end": 699.12,
+      "gap_after": 0.7,
+      "gap_start": 699.12,
+      "gap_end": 699.82,
       "part": 2,
       "scenes": [
         "SC20_PRESSURE_CHAMBER",
@@ -145,55 +151,49 @@
         "SC22_BALANCED_ARMATURE",
         "SC23_OPEN_VS_CLOSED"
       ],
-      "start": 616.668,
-      "dur": 81.086,
-      "end": 697.754,
-      "gap_after": 0.7,
-      "gap_type": "act_transition",
-      "gap_start": 697.754,
-      "gap_end": 698.454
+      "gap_type": "act_transition"
     },
     "seg11_act6_anc": {
+      "start": 699.82,
+      "dur": 33.31,
+      "end": 733.13,
+      "gap_after": 3.8,
+      "gap_start": 733.13,
+      "gap_end": 736.93,
       "part": 2,
       "scenes": [
         "SC24_ANC_PHASE"
       ],
-      "start": 698.454,
-      "dur": 28.85,
-      "end": 727.304,
-      "gap_after": 3.8,
-      "gap_type": "demo4_anc_cancellation",
-      "gap_start": 727.304,
-      "gap_end": 731.104
+      "gap_type": "demo4_anc_cancellation"
     },
     "seg12_act6_bt_spatial": {
+      "start": 736.93,
+      "dur": 63.78,
+      "end": 800.71,
+      "gap_after": 4.2,
+      "gap_start": 800.71,
+      "gap_end": 804.91,
       "part": 2,
       "scenes": [
         "SC24_ANC_PHASE",
         "SC25_BLUETOOTH_CODECS",
         "SC26_SPATIAL_HRTF"
       ],
-      "start": 731.104,
-      "dur": 62.45,
-      "end": 793.554,
-      "gap_after": 4.2,
-      "gap_type": "demo5_binaural_360",
-      "gap_start": 793.554,
-      "gap_end": 797.754
+      "gap_type": "demo5_binaural_360"
     },
     "seg13_finale": {
+      "start": 804.91,
+      "dur": 26.25,
+      "end": 831.16,
+      "gap_after": 1.5,
+      "gap_start": 831.16,
+      "gap_end": 832.66,
       "part": 2,
       "scenes": [
         "SC26_SPATIAL_HRTF",
         "SC27_FINALE_JOURNEY"
       ],
-      "start": 797.754,
-      "dur": 27.12,
-      "end": 824.874,
-      "gap_after": 1.5,
-      "gap_type": "outro",
-      "gap_start": 824.874,
-      "gap_end": 826.374
+      "gap_type": "outro"
     }
   }
 }

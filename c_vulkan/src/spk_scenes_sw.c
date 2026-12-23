@@ -437,31 +437,31 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
 
     if (sc_idx == 0) {
         // SC00_HOOK (0..39.4s): 5 tightly synced beats following every single spoken phrase!
-        if (lt < 8.6f) {
-            // Beat 1 (0..8.6s): "Lancez un morceau dans votre casque... voix, guitare, basse, cymbales"
-            float u = lt / 8.6f;
+        if (lt < 8.8f) {
+            // Beat 1 (0..8.8s): "Lancez un morceau dans votre casque... voix, guitare, basse, cymbales"
+            float u = lt / 8.8f;
             float ang = -0.35f + 0.85f * u;
             cam = v3(5.4f * sinf(ang), 0.95f + 0.25f * sinf(u * (float)M_PI), 5.4f * cosf(ang));
             tgt = v3(0.0f, 0.15f, 0.0f);
-        } else if (lt < 18.0f) {
-            // Beat 2 (8.6..18.0s): "Ouvrez un haut-parleur... juste une simple membrane avant/arrière"
-            float u = smoothstepf(8.6f, 13.8f, lt);
+        } else if (lt < 18.8f) {
+            // Beat 2 (8.8..18.8s): "Pourtant, ouvrez un haut-parleur... juste une simple membrane avant/arrière"
+            float u = smoothstepf(8.8f, 14.2f, lt);
             cam = v3_lerp(v3(2.8f, 0.55f, 4.4f), v3(1.35f, 0.05f, 2.35f), u);
             tgt = v3_lerp(v3(0.55f, -0.25f, 0.0f), v3(0.88f, -0.38f, 0.0f), u);
-        } else if (lt < 25.0f) {
-            // Beat 3 (18.0..25.0s): "Dans la mémoire de votre téléphone ou de votre ordinateur..."
-            // Frames Laptop + Smartphone on desk, lifts keyboard deck open, then zooms cleanly onto the seated RAM DIMM!
-            float dive = smoothstepf(19.6f, 23.6f, lt);
-            cam = v3_lerp(v3(-1.35f, 2.65f, 5.2f), v3(-0.65f, 2.05f, 3.15f), dive);
-            tgt = v3_lerp(v3(0.25f, -0.45f, 0.0f), v3(0.05f, -0.95f, 0.35f), dive);
-        } else if (lt < 31.2f) {
-            // Beat 4 (25.0..31.2s): "Comment une suite de chiffres et un simple cône collé à un aimant..."
-            float u = (lt - 25.0f) / 6.2f;
+        } else if (lt < 25.8f) {
+            // Beat 3 (18.8..25.8s): "Plus fou encore, dans la mémoire de votre téléphone ou de votre ordinateur..."
+            // Frames Laptop + Smartphone cleanly below headline, lifts keyboard deck open, zooms onto RAM DIMM!
+            float dive = smoothstepf(20.2f, 24.2f, lt);
+            cam = v3_lerp(v3(-1.30f, 2.80f, 5.65f), v3(-0.70f, 2.25f, 3.60f), dive);
+            tgt = v3_lerp(v3(-0.15f, -0.55f, 0.15f), v3(0.15f, -1.00f, 0.45f), dive);
+        } else if (lt < 31.9f) {
+            // Beat 4 (25.8..31.9s): "Comment une suite de chiffres et un simple cône collé à un aimant..."
+            float u = (lt - 25.8f) / 6.1f;
             cam = v3(-0.4f + 0.8f * u, 1.55f, 6.2f - 0.5f * u);
             tgt = v3(0.0f, 0.05f, 0.0f);
         } else {
-            // Beat 5 (31.2..39.4s): "Suivons le voyage complet... zéros et uns -> vibrations -> tympan"
-            float u = clampf((lt - 31.2f) / fmaxf(dur - 31.2f, 1.0f), 0.0f, 1.0f);
+            // Beat 5 (31.9..39.4s): "Suivons le voyage complet... zéros et uns -> vibrations -> tympan"
+            float u = clampf((lt - 31.9f) / fmaxf(dur - 31.9f, 1.0f), 0.0f, 1.0f);
             float tx = -4.0f + 8.0f * u;
             cam = v3(tx, 1.55f, 4.7f);
             tgt = v3(tx + 0.5f, 0.05f, 0.0f);
@@ -480,19 +480,19 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         float orb = 0.28f * sinf(lt * 0.25f);
         cam = v3(-1.2f + orb, 1.45f, 6.5f); tgt = v3(0.8f, 0.0f, 0.0f);
     } else if (sc_idx == 4) {
-        // SC04: Pan smoothly as aliasing wheel enters on the left!
-        float al = smoothstepf(dur * 0.60f, dur * 0.72f, lt);
+        // SC04: Pan smoothly right when "Trop lent / aliasing / roue de voiture" begins (~78% of scene)!
+        float al = smoothstepf(dur * 0.77f, dur * 0.86f, lt);
         cam = v3(-0.8f - 0.55f * al, 1.15f, 6.4f + 0.4f * al);
         tgt = v3(0.75f - 0.25f * al, 0.05f, 0.0f);
     } else if (sc_idx == 5) {
         cam = v3(-0.9f + 0.35f * sinf(lt * 0.3f), 1.05f, 6.1f); tgt = v3(0.8f, 0.0f, 0.0f);
     } else if (sc_idx == 6) {
-        // SC06: Glide directly over open Blender Laptop motherboard into the seated RAM DIMM!
+        // SC06: Glide over open Blender Laptop motherboard into seated RAM DIMM (clears top headline cleanly)
         float u = clampf(lt / fmaxf(dur, 1.0f), 0.0f, 1.0f);
-        cam = v3(-1.35f + 0.9f * u, 2.25f - 0.45f * u, 3.65f - 0.55f * u);
-        tgt = v3(0.55f, 0.25f, 0.35f);
+        cam = v3(-1.40f + 0.85f * u, 2.55f - 0.35f * u, 4.25f - 0.45f * u);
+        tgt = v3(0.35f, -0.22f, 0.45f);
     } else if (sc_idx == 7) {
-        // SC07: Sweeping orbit around 3D FFT skyline during psychoacoustic masking!
+        // SC07: Sweeping orbit around FLAC blocks & 3D FFT skyline during psychoacoustic masking!
         float u = clampf(lt / fmaxf(dur, 1.0f), 0.0f, 1.0f);
         cam = v3(-1.8f + 0.9f * u, 2.05f, 6.5f - 0.5f * sinf(u * (float)M_PI));
         tgt = v3(0.65f, 0.1f, 0.0f);
@@ -519,8 +519,9 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         cam = v3(0.55f + 0.35f * sinf(lt * 0.4f), 1.85f, 4.4f);
         tgt = v3(0.45f, 0.15f, 0.0f);
     } else if (sc_idx == 13) {
-        cam = v3(0.45f, 2.05f, 5.2f);
-        tgt = v3(0.95f, 0.10f, 0.0f);
+        // SC13: Wide clean framing showing full cutaway Smartphone (left) + PCB MOSFETs/LC + PWM Lab (right)
+        cam = v3(-0.05f, 2.15f, 5.75f);
+        tgt = v3(0.55f, 0.08f, 0.0f);
     }
 
     Mat4 view = mat4_lookat(cam, tgt, v3(0, 1, 0));
@@ -547,26 +548,26 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         // ====================================================================
         hud->act_badge = "OUVERTURE";
 
-        if (lt < 18.0f) {
+        if (lt < 18.8f) {
             // Beats 1 & 2: Full Blender Over-Ear Headphones -> Right Earcup Physically OPENS revealing single cone!
-            float open_t = smoothstepf(8.6f, 11.4f, lt);
+            float open_t = smoothstepf(8.8f, 11.6f, lt);
             float exc = 0.22f * sinf(sec * 5.2f);
-            hud->headline_markup = (lt < 8.6f)
+            hud->headline_markup = (lt < 8.8f)
                 ? "Un morceau entier dans <span foreground='#38BDF8'>votre casque</span>"
                 : "À l'intérieur : une <span foreground='#FBBF24'>seule membrane</span>";
-            hud->sub_pill_text = (lt < 8.6f)
+            hud->sub_pill_text = (lt < 8.8f)
                 ? "Voix, guitare, basse et cymbales jouées exactement au même instant"
                 : "Ni cordes, ni tambour, ni flûte : un cône qui avance et recule";
 
             Mat4 hp_xf = mat4_mul(mat4_translate(v3(0.0f, 0.22f, 0.0f)), mat4_scale(v3(1.12f, 1.12f, 1.12f)));
             spk_draw_full_headphones(vk, s, hp_xf, open_t, exc);
 
-            if (lt < 8.8f) {
+            if (lt < 9.0f) {
                 // 4 musical instrument frequency ribbons appearing on their exact spoken words!
                 float g_vox  = smoothstepf(2.8f, 3.6f, lt) * (1.0f - open_t);
                 float g_gtr  = smoothstepf(4.0f, 4.8f, lt) * (1.0f - open_t);
                 float g_bass = smoothstepf(5.1f, 5.9f, lt) * (1.0f - open_t);
-                float g_cym  = smoothstepf(6.6f, 7.3f, lt) * (1.0f - open_t);
+                float g_cym  = smoothstepf(6.8f, 7.5f, lt) * (1.0f - open_t);
                 if (g_vox > 0.02f) {
                     spk_draw_wave_3d(vk, s, v3(0.0f, 1.35f, 0.9f), 3.6f, 0.22f * g_vox, 2.5f, -sec * 4.0f, 36, 0.036f,
                                      v4(0.22f, 0.78f, 0.98f, g_vox), 0.95f, 0, 0);
@@ -588,27 +589,28 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
                     spk_add_callout(hud, vp, W, H, v3(1.45f, -0.20f, 1.25f), 1520, 680, "Cymbales brillantes", THEME_GREEN, g_cym);
                 }
             } else {
-                // Inside opened earcup: bidirectional motion arrows showing the cone only moves forward & backward!
-                float arr_op = smoothstepf(12.2f, 13.8f, lt);
+                // Inside opened earcup: bidirectional motion arrow framed clearly to the left of the cone (no earpad clip!)
+                float arr_op = smoothstepf(12.6f, 14.2f, lt);
                 if (arr_op > 0.02f) {
                     float dir_s = (exc >= 0.0f) ? 1.0f : -1.0f;
-                    spk_draw_arrow(vk, s, v3(0.75f, -0.28f, 0.55f), v3(0.75f - 0.55f * dir_s, -0.28f, 0.55f),
-                                   0.042f, v4(0.98f, 0.78f, 0.18f, arr_op), 1.3f);
+                    spk_draw_arrow(vk, s, v3(0.40f, -0.36f, 0.45f), v3(0.40f - 0.48f * dir_s, -0.36f, 0.45f),
+                                   0.036f, v4(0.98f, 0.78f, 0.18f, arr_op), 1.3f);
                     spk_add_callout(hud, vp, W, H, v3(1.05f, -0.28f, 0.10f), 430, 300, "Membrane unique : avance / recule", THEME_GOLD, arr_op);
                 }
             }
-        } else if (lt < 25.0f) {
-            // Beat 3 (18.0..25.0s): Aluminum Laptop + Smartphone on desk -> Laptop deck OPENS -> Zoom INSIDE RAM!
-            float open_deck = smoothstepf(19.2f, 21.4f, lt);
-            float ram_glow  = smoothstepf(20.6f, 22.4f, lt);
+        } else if (lt < 25.8f) {
+            // Beat 3 (18.8..25.8s): Aluminum Laptop + Smartphone on desk -> Laptop deck OPENS -> Zoom INSIDE RAM!
+            float open_deck = smoothstepf(19.8f, 22.0f, lt);
+            float ram_glow  = smoothstepf(21.2f, 23.0f, lt);
             hud->headline_markup = "Dans la mémoire de <span foreground='#38BDF8'>votre ordinateur</span>";
             hud->sub_pill_text = "Toute la chanson n'est qu'une simple liste de nombres en RAM";
 
             Mat4 lap_xf = mat4_translate(v3(-0.35f, -1.62f, 0.0f));
             spk_draw_laptop(vk, s, lap_xf, open_deck, ram_glow);
 
-            // Smartphone standing right beside the laptop on the desk!
-            Mat4 ph_xf = mat4_mul(mat4_translate(v3(2.55f, -0.52f, 0.35f)), mat4_rotate_y(-0.38f));
+            // Smartphone placed cleanly on the LEFT of the laptop so Signal Lab panel on the right never covers it!
+            Mat4 ph_xf = mat4_mul(mat4_translate(v3(-2.85f, -0.78f, 0.45f)),
+                                  mat4_mul(mat4_rotate_y(0.42f), mat4_scale(v3(0.86f, 0.86f, 0.86f))));
             spk_draw_smartphone(vk, s, ph_xf, open_deck * 0.6f);
 
             // Glowing waveform preview floating right in front of the laptop screen
@@ -634,8 +636,8 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
                 hud->lab.footer = "Des entiers stockés dans la RAM de votre PC";
             }
             spk_add_callout(hud, vp, W, H, v3(-0.25f, -1.35f, 0.52f), 430, 740, "Mémoire vive (RAM) dans le PC", THEME_CYAN, ram_glow);
-        } else if (lt < 31.2f) {
-            // Beat 4 (25.0..31.2s): Open Laptop (left) wired by glowing golden signal stream -> Cutaway Speaker (right)!
+        } else if (lt < 31.9f) {
+            // Beat 4 (25.8..31.9s): Open Laptop (left) wired by glowing golden signal stream -> Cutaway Speaker (right)!
             hud->headline_markup = "Des <span foreground='#FBBF24'>chiffres</span> à un <span foreground='#38BDF8'>orchestre entier</span>";
             hud->sub_pill_text = "Comment une liste de nombres et un aimant créent-ils la musique ?";
 
@@ -659,7 +661,7 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             spk_add_callout(hud, vp, W, H, v3(-2.2f, -1.2f, 0.3f), 410, 260, "Suite de nombres en RAM", THEME_GOLD, 1.0f);
             spk_add_callout(hud, vp, W, H, v3(2.1f, 0.85f, 0.0f), 1460, 260, "Cône + aimant permanent", THEME_CYAN, 1.0f);
         } else {
-            // Beat 5 (31.2..39.4s): Tracking shot following golden pulse: Laptop RAM -> Speaker -> Air -> Eardrum!
+            // Beat 5 (31.9..39.4s): Tracking shot following golden pulse: Laptop RAM -> Speaker -> Air -> Eardrum!
             hud->headline_markup = "Le <span foreground='#4ADE80'>voyage complet</span> d'un son";
             hud->sub_pill_text = "Des zéros et des uns en mémoire… jusqu'à votre tympan";
 
@@ -682,7 +684,7 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             bmesh_draw_part(vk, &s->hp, s->hp_ear_canal, ear_xf, 1.0f);
 
             // Blazing golden pulse racing along the whole journey!
-            float u = clampf((lt - 31.2f) / fmaxf(dur - 31.2f, 1.0f), 0.0f, 1.0f);
+            float u = clampf((lt - 31.9f) / fmaxf(dur - 31.9f, 1.0f), 0.0f, 1.0f);
             float gx = -4.2f + 9.4f * u;
             spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(gx, 0.1f * sinf(sec * 10.0f), 0.45f)), mat4_scale(v3(0.20f, 0.20f, 0.20f))),
                           v4(1.0f, 0.88f, 0.25f, 1.0f), v4(1.0f, 0.82f, 0.15f, 1.9f), v4(0.2f, 0.2f, 0, 0));
@@ -782,7 +784,7 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         float nh = demo_on ? (1.0f + dprog * 4.5f) : (1.0f + 3.0f * smoothstepf(2.0f, 9.0f, lt));
 
         hud->act_badge = "ACTE 1 · FOURIER";
-        hud->headline_markup = "Superposition : <span foreground='#FBBF24'>plusieurs instruments, une seule onde</span>";
+        hud->headline_markup = "Superposition : <span foreground='#FBBF24'>plusieurs sons, une seule onde</span>";
         hud->sub_pill_text = "Les pressions s'additionnent : le timbre naît des harmoniques";
 
         float exc = 0.16f * sinf(sec * 5.0f) + 0.08f * sinf(sec * 10.0f) * clampf(nh - 1.0f, 0.0f, 1.0f)
@@ -829,7 +831,8 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         hud->headline_markup = "Échantillonnage : <span foreground='#FBBF24'>44 100</span> mesures / seconde";
         hud->sub_pill_text = "Théorème de Nyquist-Shannon : f_échantillonnage ≥ 2 × f_max";
 
-        float alias_t = smoothstepf(dur * 0.62f, dur * 0.74f, lt);
+        // Sync aliasing switch cleanly to "Trop lent / aliasing / roue de voiture" (~78%..87% of scene)
+        float alias_t = smoothstepf(dur * 0.78f, dur * 0.87f, lt);
         float n_samps = 24.0f - 18.5f * alias_t;
 
         // Sweeping vertical golden laser beam physically scanning across the wave!
@@ -879,14 +882,15 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         // SC05_QUANTIZATION_BITS + LIVE DEMO 2
         int demo_on = 0;
         float dprog = in_span_frac(s->ev_demo2, sec, &demo_on);
+        int demo_alias = (demo_on && dprog >= 0.333f && dprog < 0.666f);
         float levels = 8.0f;
         if (!demo_on) {
             if (lt < dur * 0.35f) levels = 8.0f;
             else if (lt < dur * 0.68f) levels = 18.0f;
             else levels = 32.0f;
         } else {
-            if (dprog < 0.33f) levels = 32.0f;
-            else if (dprog < 0.66f) levels = 16.0f;
+            if (dprog < 0.333f) levels = 32.0f;
+            else if (dprog < 0.666f) levels = 16.0f;
             else levels = 6.0f;
         }
 
@@ -907,12 +911,22 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
                          v4(0.98f, 0.44f, 0.52f, 1.0f), 0.90f, 2, levels);
 
         hud->lab.enabled = 1; hud->lab.opacity = fade_in;
-        hud->lab.mode = (demo_on && dprog >= 0.33f && dprog < 0.66f) ? LAB_SAMPLING_ALIAS : LAB_QUANTIZATION;
+        hud->lab.mode = demo_alias ? LAB_SAMPLING_ALIAS : LAB_QUANTIZATION;
         hud->lab.phase = -sec * 2.5f;
-        hud->lab.param1 = (demo_on && dprog >= 0.33f && dprog < 0.66f) ? 6.0f : levels;
-        hud->lab.title = "QUANTIFICATION NUMÉRIQUE";
-        hud->lab.badge = (levels < 10.0f) ? "3-BIT (8 NIV)" : (levels < 22.0f ? "8-BIT (256)" : "16-BIT (65 536)");
-        hud->lab.footer = "Plus de bits = moins de bruit de quantification";
+        hud->lab.param1 = demo_alias ? 6.0f : levels;
+        if (demo_alias) {
+            hud->lab.title = "ALIASING (SOUS-ÉCHANTILLONNÉ)";
+            hud->lab.badge = "6 kHz ⚠";
+            hud->lab.footer = "Repliement : les aigus deviennent métalliques";
+        } else if (demo_on && dprog < 0.333f) {
+            hud->lab.title = "QUALITÉ STUDIO (RÉFÉRENCE)";
+            hud->lab.badge = "48 kHz · 16-BIT";
+            hud->lab.footer = "Signal complet, aucune dégradation audible";
+        } else {
+            hud->lab.title = "QUANTIFICATION NUMÉRIQUE";
+            hud->lab.badge = (levels < 10.0f) ? "3-BIT (8 NIV)" : (levels < 22.0f ? "8-BIT (256)" : "16-BIT (65 536)");
+            hud->lab.footer = "Plus de bits = moins de bruit de quantification";
+        }
 
         if (demo_on) {
             hud->demo_active = 1; hud->demo_opacity = 1.0f; hud->demo_progress = dprog;
@@ -927,7 +941,7 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         hud->headline_markup = "Le format <span foreground='#38BDF8'>PCM brut (WAV)</span> en RAM";
         hud->sub_pill_text = "Un tableau d'entiers entrelacés [G, D, G, D…] — 10 Mo / min";
 
-        Mat4 lap_xf = mat4_translate(v3(-0.95f, -0.35f, 0.0f));
+        Mat4 lap_xf = mat4_translate(v3(-0.95f, -0.58f, 0.0f));
         spk_draw_laptop(vk, s, lap_xf, 1.0f, 1.0f);
 
         // Interleaved [G][D] glowing data blocks rising straight out of the motherboard's seated RAM!
@@ -937,7 +951,7 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             int is_L = (i % 2 == 0);
             float h = 0.20f + 0.32f * fabsf(sinf(i * 0.9f + sec * 3.0f));
             Vec4 col = is_L ? v4(0.22f, 0.78f, 0.98f, 0.95f) : v4(0.98f, 0.75f, 0.14f, 0.95f);
-            spk_draw_prim(vk, s->m_box, mat4_mul(mat4_translate(v3(x, -0.05f + h * 0.5f, 0.52f)), mat4_scale(v3(0.16f, h, 0.16f))),
+            spk_draw_prim(vk, s->m_box, mat4_mul(mat4_translate(v3(x, -0.28f + h * 0.5f, 0.52f)), mat4_scale(v3(0.16f, h, 0.16f))),
                           col, v4(col.x, col.y, col.z, 0.75f), v4(0.3f, 0.3f, 0, 0));
         }
 
@@ -945,58 +959,85 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         hud->lab.mode = LAB_PCM_HEX;
         hud->lab.phase = sec * 2.5f;
         hud->lab.title = "MÉMOIRE RAM · PCM STÉRÉO int16_t";
-        hud->lab.badge = "48 kHz · 16-bit";
-        hud->lab.footer = "10 Mo / minute (WAV non compressé)";
-        spk_add_callout(hud, vp, W, H, v3(-0.85f, -0.15f, 0.52f), 420, 740, "Barrette RAM sur la carte mère", THEME_CYAN, fade_in);
+        hud->lab.badge = "44,1 kHz · 16-bit";
+        hud->lab.footer = "≈ 10 Mo / minute (WAV qualité CD)";
+        spk_add_callout(hud, vp, W, H, v3(-0.85f, -0.42f, 0.65f), 460, 815, "Barrette RAM sur la carte mère", THEME_CYAN, fade_in);
     } else if (sc_idx == 7) {
-        // SC07_COMPRESSION_MP3: Beat 1 FLAC lossless block compression -> Beat 2 FFT Psychoacoustic Masking Dome!
-        float psycho = smoothstepf(11.0f, 13.5f, lt);
-        float mask_p = smoothstepf(16.0f, 28.0f, lt);
+        // SC07_COMPRESSION_MP3: Beat 1 FLAC lossless block array -> Beat 2 3D FFT Spectrum + Crisp Golden Masking Curve!
+        float psycho = smoothstepf(8.4f, 10.4f, lt);
+        float mask_p = smoothstepf(14.5f, 25.0f, lt);
         hud->act_badge = "ACTE 2 · COMPRESSION";
         hud->headline_markup = (psycho < 0.5f)
             ? "Compression sans perte : <span foreground='#4ADE80'>FLAC (÷ 2)</span>"
             : "Psychoacoustique : <span foreground='#FB7185'>MP3 / AAC / Opus (÷ 10)</span>";
-        hud->sub_pill_text = "La psychoacoustique supprime 90 % des données inaudibles";
+        hud->sub_pill_text = (psycho < 0.5f)
+            ? "FLAC exploite les régularités mathématiques sans perdre un seul bit"
+            : "La psychoacoustique supprime 90 % des données inaudibles";
 
         if (psycho < 0.5f) {
-            // Beat 1: Glowing 3D PCM block cleanly compressing to 50% emerald FLAC block!
-            float comp = smoothstepf(3.0f, 8.5f, lt);
-            float sx = 3.2f * (1.0f - 0.50f * comp);
-            spk_draw_prim(vk, s->m_box, mat4_mul(mat4_translate(v3(-1.2f, 0.1f, 0.0f)), mat4_scale(v3(sx, 1.35f, 1.15f))),
-                          v4(0.29f, 0.87f, 0.50f, 0.88f), v4(0.29f, 0.87f, 0.50f, 0.55f), v4(0.25f, 0.35f, 0, 0));
-            spk_draw_arrow(vk, s, v3(-3.3f, 0.1f, 0.0f), v3(-1.2f - sx * 0.55f, 0.1f, 0.0f), 0.06f, v4(0.98f, 0.78f, 0.18f, 1.0f), 1.1f);
-            spk_draw_arrow(vk, s, v3(0.9f, 0.1f, 0.0f), v3(-1.2f + sx * 0.55f, 0.1f, 0.0f), 0.06f, v4(0.98f, 0.78f, 0.18f, 1.0f), 1.1f);
-            spk_add_callout(hud, vp, W, H, v3(-1.2f, 0.85f, 0.0f), 580, 260, comp > 0.5f ? "FLAC : 5 Mo · 0 bit perdu !" : "PCM brut : 10 Mo", THEME_GREEN, 1.0f);
+            // Beat 1: Sleek 12-slab PCM data array compressing cleanly to 50% width (FLAC lossless!)
+            float comp = smoothstepf(2.0f, 6.8f, lt);
+            float spacing = 0.29f * (1.0f - 0.50f * comp);
+            float slab_w = 0.21f * (1.0f - 0.45f * comp);
+            for (int i = 0; i < 12; i++) {
+                float sx = -0.35f + ((float)i - 5.5f) * spacing;
+                float sh = 0.55f + 0.72f * fabsf(sinf(i * 0.75f + 0.4f));
+                Vec4 col = v4(0.22f + 0.09f * comp, 0.78f + 0.10f * comp, 0.96f - 0.44f * comp, 0.94f);
+                spk_draw_prim(vk, s->m_box, mat4_mul(mat4_translate(v3(sx, -0.65f + sh * 0.5f, 0.0f)),
+                              mat4_scale(v3(slab_w, sh, 0.36f))),
+                              col, v4(col.x, col.y, col.z, 0.65f), v4(0.25f, 0.35f, 0, 0));
+            }
+            float edge = 6.0f * spacing + 0.25f;
+            spk_draw_arrow(vk, s, v3(-0.35f - edge - 1.15f, 0.05f, 0.0f), v3(-0.35f - edge, 0.05f, 0.0f), 0.055f, v4(0.98f, 0.78f, 0.18f, 1.0f), 1.1f);
+            spk_draw_arrow(vk, s, v3(-0.35f + edge + 1.15f, 0.05f, 0.0f), v3(-0.35f + edge, 0.05f, 0.0f), 0.055f, v4(0.98f, 0.78f, 0.18f, 1.0f), 1.1f);
+            spk_add_callout(hud, vp, W, H, v3(-0.35f, 0.75f, 0.0f), 860, 240, comp > 0.5f ? "FLAC : 5 Mo · 0 bit perdu !" : "PCM brut : 10 Mo", THEME_GREEN, 1.0f);
         } else {
-            // Beat 2: 3D FFT Spectrum bars evaporating under golden masking dome!
+            // Beat 2: Crisp 3D FFT Spectrum bars + sleek glowing 3D golden psychoacoustic masking curve!
             for (int i = 0; i < 20; i++) {
                 float x = -3.2f + i * 0.24f;
                 float hr = 0.38f + 0.30f * fabsf(sinf(i * 1.4f + sec * 2.2f));
                 if (i == 6) hr = 2.45f;
                 else if (i == 14) hr = 1.60f;
-                float dist = fabsf((float)(i - 6));
-                int masked = (i != 6 && hr < 2.25f * expf(-dist * 0.32f));
+                float dist6 = fabsf((float)(i - 6));
+                float dist14 = fabsf((float)(i - 14));
+                float thresh = fmaxf(2.25f * expf(-dist6 * 0.32f), 1.42f * expf(-dist14 * 0.38f));
+                int masked = (i != 6 && i != 14 && hr < thresh);
                 float h = masked ? hr * (1.0f - 0.88f * mask_p) : hr;
                 Vec4 col = masked ? v4(0.98f, 0.44f, 0.52f, 0.90f - 0.65f * mask_p) : v4(0.22f, 0.74f, 0.97f, 0.98f);
                 spk_draw_prim(vk, s->m_box, mat4_mul(mat4_translate(v3(x, -1.2f + h * 0.5f, 0.0f)), mat4_scale(v3(0.17f, fmaxf(0.05f, h), 0.25f))),
                               col, v4(col.x, col.y, col.z, masked ? 0.35f : 0.80f), v4(0.25f, 0.35f, 0, 0));
             }
-            // Translucent golden psychoacoustic masking dome over peak #6!
-            float dome_s = 1.45f * smoothstepf(14.0f, 19.0f, lt);
-            if (dome_s > 0.05f) {
-                spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(-3.2f + 6 * 0.24f, -0.35f, 0.0f)),
-                              mat4_scale(v3(dome_s, dome_s * 1.1f, 0.65f))),
-                              v4(0.98f, 0.78f, 0.18f, 0.22f), v4(0.98f, 0.78f, 0.18f, 0.55f), v4(0.2f, 0.1f, 1.0f, 0));
+            // Crisp 3D golden masking threshold ribbon floating cleanly in front of the FFT skyline!
+            float curve_op = smoothstepf(11.0f, 14.5f, lt);
+            if (curve_op > 0.04f) {
+                for (int k = 0; k < 38; k++) {
+                    float fi = (float)k * (19.0f / 37.0f);
+                    float x = -3.2f + fi * 0.24f;
+                    float th = fmaxf(2.28f * expf(-fabsf(fi - 6.0f) * 0.32f), 1.45f * expf(-fabsf(fi - 14.0f) * 0.38f));
+                    float y = -1.2f + th * curve_op;
+                    spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(x, y, 0.24f)), mat4_scale(v3(0.052f, 0.052f, 0.052f))),
+                                  v4(0.99f, 0.82f, 0.18f, 0.95f * curve_op), v4(1.0f, 0.78f, 0.14f, 1.35f), v4(0.2f, 0.2f, 0, 0));
+                    if (k % 3 == 0 && th > 0.35f) {
+                        spk_draw_prim(vk, s->m_cyl, mat4_mul(mat4_translate(v3(x, -1.2f + th * 0.5f * curve_op, 0.22f)),
+                                      mat4_scale(v3(0.012f, th * curve_op, 0.012f))),
+                                      v4(0.99f, 0.78f, 0.18f, 0.24f * curve_op), v4(0.99f, 0.78f, 0.18f, 0.5f), v4(0.2f, 0.2f, 0, 1.0f));
+                    }
+                }
+                spk_add_callout(hud, vp, W, H, v3(-3.2f + 6.0f * 0.24f, 1.15f, 0.24f), 500, 235, "Seuil de masquage (sons cachés)", THEME_GOLD, curve_op);
             }
         }
 
-        hud->lab.enabled = 1; hud->lab.opacity = fade_in;
-        hud->lab.mode = LAB_FFT_MASKING;
-        hud->lab.phase = sec * 2.0f;
-        hud->lab.param1 = mask_p;
-        hud->lab.title = "MASQUAGE PSYCHOACOUSTIQUE";
-        hud->lab.badge = mask_p > 0.5f ? "10 Mo → 1 Mo" : "SPECTRE FFT";
-        hud->lab.footer = "Les sons masqués sont supprimés (MP3 / Opus)";
+        // Only show Psychoacoustic Signal Lab once Beat 2 begins (never contradicts FLAC Beat 1!)
+        float lab_op = smoothstepf(8.8f, 11.0f, lt);
+        if (lab_op > 0.02f) {
+            hud->lab.enabled = 1; hud->lab.opacity = lab_op;
+            hud->lab.mode = LAB_FFT_MASKING;
+            hud->lab.phase = sec * 2.0f;
+            hud->lab.param1 = mask_p;
+            hud->lab.title = "MASQUAGE PSYCHOACOUSTIQUE";
+            hud->lab.badge = mask_p > 0.5f ? "10 Mo → 1 Mo" : "SPECTRE FFT";
+            hud->lab.footer = "Les sons masqués sont supprimés (MP3 / Opus)";
+        }
     } else if (sc_idx == 8) {
         // SC08_OS_MIXER_QUIZ1: 3 app waves flowing into OS Mixer + Glowing Red Clipping Laser Ceiling!
         int q_on = 0;
@@ -1150,9 +1191,9 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             spk_add_callout(hud, vp, W, H, v3(0.42f, 0.05f, 0.45f), 430, 270, "Transistors (Classe A-B)", THEME_GOLD, fade_in);
             spk_add_callout(hud, vp, W, H, v3(0.42f, 0.85f, -0.45f), 1460, 280, "Pertes thermiques (chaleur)", THEME_CORAL, smoothstepf(4.0f, 6.0f, lt));
         } else {
-            // Smartphone cutaway hovering on left + flashing ON/OFF PWM bars flying into Toroidal LC filter!
-            Mat4 ph_xf = mat4_mul(mat4_translate(v3(-2.45f, 0.25f, 0.35f)),
-                                  mat4_mul(mat4_rotate_y(0.48f), mat4_scale(v3(0.75f, 0.75f, 0.75f))));
+            // Smartphone cutaway cleanly framed on left + flashing ON/OFF PWM MOSFETs -> Toroidal LC filter!
+            Mat4 ph_xf = mat4_mul(mat4_translate(v3(-2.10f, 0.22f, 0.42f)),
+                                  mat4_mul(mat4_rotate_y(0.42f), mat4_scale(v3(0.68f, 0.68f, 0.68f))));
             spk_draw_smartphone(vk, s, ph_xf, 0.85f);
 
             int sw_on = (sinf(sec * 24.0f) > 0.0f) ? 1 : 0;
@@ -1168,8 +1209,8 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             hud->lab.title = "CLASSE D · PWM → FILTRE LC";
             hud->lab.badge = "RENDEMENT > 90 %";
             hud->lab.footer = "Impulsions PWM lissées par la bobine + condensateur";
-            spk_add_callout(hud, vp, W, H, v3(0.42f, 0.05f, 0.48f), 430, 270, "MOSFETs ON / OFF (400 kHz)", THEME_GOLD, fade_in);
-            spk_add_callout(hud, vp, W, H, v3(1.18f, 0.02f, -0.40f), 440, 690, "Filtre LC (bobine + condo)", THEME_CYAN, fade_in);
+            spk_add_callout(hud, vp, W, H, v3(0.42f, 0.08f, 0.48f), 640, 235, "MOSFETs ON / OFF (400 kHz)", THEME_GOLD, fade_in);
+            spk_add_callout(hud, vp, W, H, v3(1.18f, 0.04f, -0.38f), 1070, 235, "Filtre LC (bobine + condo)", THEME_CYAN, fade_in);
         }
     }
 }

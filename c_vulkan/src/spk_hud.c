@@ -45,20 +45,31 @@ static void draw_signal_lab(cairo_t *cr, double W, double H, const SpkLabPanel *
     cairo_set_source_rgba(cr, 0.220, 0.741, 0.973, 0.45 * op);
     cairo_stroke(cr);
 
-    // Header title + badge (clean non-overlapping layout)
-    if (lab->title) {
-        draw_text_aligned(cr, "DejaVu Sans Bold 12.5", lab->title, px + 22.0, py + 20.0,
-                          PANGO_ALIGN_LEFT, 360.0, 0.94, 0.97, 1.0, op, 0);
-    }
+    // Header title + auto-sized badge (never overflows pill border!)
+    double badge_w = 0.0;
     if (lab->badge) {
-        rounded_rect(cr, px + pw - 168.0, py + 14.0, 148.0, 28.0, 14.0);
+        PangoLayout *bl = pango_cairo_create_layout(cr);
+        pango_layout_set_font_description(bl, hud_get_cached_font("DejaVu Sans Bold 10.5"));
+        pango_layout_set_text(bl, lab->badge, -1);
+        int btw = 0, bth = 0;
+        pango_layout_get_pixel_size(bl, &btw, &bth);
+        badge_w = fmax(122.0, (double)btw + 26.0);
+        double bx = px + pw - 20.0 - badge_w;
+        rounded_rect(cr, bx, py + 14.0, badge_w, 28.0, 14.0);
         cairo_set_source_rgba(cr, 0.220, 0.741, 0.973, 0.20 * op);
         cairo_fill_preserve(cr);
         cairo_set_line_width(cr, 1.2);
         cairo_set_source_rgba(cr, 0.220, 0.741, 0.973, 0.65 * op);
         cairo_stroke(cr);
-        draw_text_aligned(cr, "DejaVu Sans Bold 10.5", lab->badge, px + pw - 94.0, py + 21.0,
-                          PANGO_ALIGN_CENTER, 0, 0.40, 0.86, 1.0, op, 0);
+        cairo_move_to(cr, bx + (badge_w - btw) * 0.5, py + 14.0 + (28.0 - bth) * 0.5);
+        cairo_set_source_rgba(cr, 0.40, 0.86, 1.0, op);
+        pango_cairo_show_layout(cr, bl);
+        g_object_unref(bl);
+    }
+    if (lab->title) {
+        double title_max_w = pw - 52.0 - badge_w;
+        draw_text_aligned(cr, "DejaVu Sans Bold 12.5", lab->title, px + 22.0, py + 20.0,
+                          PANGO_ALIGN_LEFT, fmax(180.0, title_max_w), 0.94, 0.97, 1.0, op, 0);
     }
 
     // Plot area
@@ -419,10 +430,20 @@ static void draw_signal_lab(cairo_t *cr, double W, double H, const SpkLabPanel *
         cairo_set_source_rgba(cr, 0.35, 0.55, 0.78, 0.40 * op);
         cairo_arc(cr, cx, cy2, rr, 0, 2.0 * M_PI); cairo_stroke(cr);
         cairo_arc(cr, cx, cy2, rr * 0.45, 0, 2.0 * M_PI); cairo_stroke(cr);
-        // Center head icon
+        // Center head icon with forward nose notch
         cairo_arc(cr, cx, cy2, 16.0, 0, 2.0 * M_PI);
         cairo_set_source_rgba(cr, 0.22, 0.74, 0.97, 0.75 * op);
         cairo_fill(cr);
+        cairo_move_to(cr, cx - 5.0, cy2 - 14.0);
+        cairo_line_to(cr, cx, cy2 - 22.0);
+        cairo_line_to(cr, cx + 5.0, cy2 - 14.0);
+        cairo_close_path(cr);
+        cairo_fill(cr);
+        // Compass labels matching listener perspective (top=DEVANT, right=D, bottom=DERRIÈRE, left=G)
+        draw_text_aligned(cr, "DejaVu Sans Bold 9.5", "DEVANT", cx, cy2 - rr - 17.0, PANGO_ALIGN_CENTER, 0, 0.72, 0.84, 0.96, 0.82 * op, 0);
+        draw_text_aligned(cr, "DejaVu Sans Bold 9.5", "DERRIÈRE", cx, cy2 + rr + 4.0, PANGO_ALIGN_CENTER, 0, 0.72, 0.84, 0.96, 0.82 * op, 0);
+        draw_text_aligned(cr, "DejaVu Sans Bold 10", "G", cx - rr - 16.0, cy2 - 7.0, PANGO_ALIGN_CENTER, 0, 0.40, 0.86, 1.0, 0.88 * op, 0);
+        draw_text_aligned(cr, "DejaVu Sans Bold 10", "D", cx + rr + 16.0, cy2 - 7.0, PANGO_ALIGN_CENTER, 0, 0.98, 0.48, 0.56, 0.88 * op, 0);
         // Orbiting source at azimuth = param1 (0=top/front, pi/2=right)
         double az = lab->param1;
         double sx = cx + rr * sin(az);
@@ -549,9 +570,9 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
                           PANGO_ALIGN_CENTER, 0, 0.40, 0.86, 1.0, st->head_opacity, 0);
     }
 
-    // 2. Main Top Headline
-    hud_draw_headline(cr, W, "DejaVu Sans Bold 34", st->headline_markup,
-                      26.0, 290.0, st->head_opacity);
+    // 2. Main Top Headline (clears Act badge at x=36..301 and stays on 1 clean line above Demo/Quiz banner)
+    hud_draw_headline(cr, W, "DejaVu Sans Bold 31.5", st->headline_markup,
+                      27.0, 315.0, st->head_opacity);
 
     // 3. Split-screen header badges & center divider
     if (st->split.enabled) {
