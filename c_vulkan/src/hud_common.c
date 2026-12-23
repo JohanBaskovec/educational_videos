@@ -142,6 +142,32 @@ void hud_draw_vignette_and_progress(cairo_t *cr, double W, double H, float progr
     }
 }
 
+void hud_update_progress_bar_only(cairo_t *cr, double W, double top_h, double bot_h,
+                                  double bar_h, float progress) {
+    hud_ensure_vignette_cache((int)W, (int)top_h, (int)bot_h);
+    cairo_save(cr);
+    cairo_rectangle(cr, 0, 0, W, bar_h);
+    cairo_clip(cr);
+
+    cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+    cairo_set_source_surface(cr, g_vig_top_surf, 0, 0);
+    cairo_rectangle(cr, 0, 0, W, bar_h);
+    cairo_fill(cr);
+
+    cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+    cairo_set_source_rgba(cr, 0.58, 0.64, 0.72, 0.16);
+    cairo_rectangle(cr, 0, 0, W, bar_h);
+    cairo_fill(cr);
+
+    double prog_w = W * clampf(progress, 0.0f, 1.0f);
+    if (prog_w > 1.0) {
+        cairo_set_source(cr, g_prog_pat);
+        cairo_rectangle(cr, 0, 0, prog_w, bar_h);
+        cairo_fill(cr);
+    }
+    cairo_restore(cr);
+}
+
 void hud_draw_headline(cairo_t *cr, double W, const char *font_str, const char *markup,
                        double y, double side_pad, float opacity) {
     if (opacity <= 0.01f || !markup) return;

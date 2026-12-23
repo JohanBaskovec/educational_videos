@@ -15,10 +15,12 @@
 #define yt_theme_rgb    hud_theme_rgb
 
 void yt_hud_init(YtHudCairo *hud, int width, int height) {
+    memset(hud, 0, sizeof(*hud));
     hud->width = width;
     hud->height = height;
     hud->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
     hud->cr = cairo_create(hud->surface);
+    hud->cached_prog_px = -1;
 }
 
 void yt_hud_destroy(YtHudCairo *hud) {
@@ -32,10 +34,96 @@ static void draw_centered_text(cairo_t *cr, const char *font_str, const char *te
     hud_draw_text_aligned(cr, font_str, text, cx, y, PANGO_ALIGN_CENTER, 0.0, r, g, b, a, is_markup);
 }
 
+static uint64_t yt_hud_state_hash(const YtHudState *st) {
+    uint64_t h = hud_hash_init();
+    h = hud_hash_i32(h, st->lang_fr);
+    h = hud_hash_str(h, st->headline_markup);
+    h = hud_hash_str(h, st->sub_pill_text);
+    h = hud_hash_qf(h, st->head_opacity, 256.0f);
+    h = hud_hash_qf(h, st->head_slide_y, 4.0f);
+    h = hud_hash_qf(h, st->sub_opacity, 256.0f);
+    h = hud_hash_qf(h, st->sub_slide_y, 4.0f);
+    h = hud_hash_qf(h, st->transition_dim, 256.0f);
+
+    h = hud_hash_i32(h, st->callout_count);
+    for (int i = 0; i < st->callout_count && i < YT_MAX_CALLOUTS; i++) {
+        const HudCallout *c = &st->callouts[i];
+        h = hud_hash_qf(h, c->opacity, 256.0f);
+        if (c->opacity > 0.01f && c->label) {
+            h = hud_hash_qf(h, c->anchor_x, 2.0f);
+            h = hud_hash_qf(h, c->anchor_y, 2.0f);
+            h = hud_hash_qf(h, c->label_x, 2.0f);
+            h = hud_hash_qf(h, c->label_y, 2.0f);
+            h = hud_hash_i32(h, (int32_t)c->theme);
+            h = hud_hash_str(h, c->label);
+        }
+    }
+
+    h = hud_hash_qf(h, st->quiz_opacity, 256.0f);
+    if (st->quiz_secs > 0.01f && st->quiz_opacity > 0.01f && st->quiz_prompt) {
+        h = hud_hash_qf(h, st->quiz_secs, 10.0f);
+        h = hud_hash_str(h, st->quiz_prompt);
+    }
+
+    h = hud_hash_i32(h, st->meter.enabled);
+    if (st->meter.enabled && st->meter.opacity > 0.01f) {
+        h = hud_hash_qf(h, st->meter.opacity, 256.0f);
+        h = hud_hash_qf(h, st->meter.v_frac, 256.0f);
+        h = hud_hash_qf(h, st->meter.a_frac, 256.0f);
+        h = hud_hash_qf(h, st->meter.r_frac, 256.0f);
+        h = hud_hash_str(h, st->meter.formula_text);
+        h = hud_hash_str(h, st->meter.v_label);
+        h = hud_hash_str(h, st->meter.a_label);
+        h = hud_hash_str(h, st->meter.r_label);
+        h = hud_hash_str(h, st->meter.r_title);
+    }
+
+    h = hud_hash_i32(h, st->scope.enabled);
+    if (st->scope.enabled && st->scope.opacity > 0.01f) {
+        h = hud_hash_qf(h, st->scope.opacity, 256.0f);
+        h = hud_hash_i32(h, st->scope.mode);
+        h = hud_hash_qf(h, st->scope.phase, 256.0f);
+        h = hud_hash_str(h, st->scope.title);
+        h = hud_hash_str(h, st->scope.badge);
+        h = hud_hash_str(h, st->scope.formula);
+    }
+
+    h = hud_hash_i32(h, st->split.enabled);
+    if (st->split.enabled && st->split.opacity > 0.01f) {
+        h = hud_hash_qf(h, st->split.opacity, 256.0f);
+        h = hud_hash_str(h, st->split.left_title);
+        h = hud_hash_str(h, st->split.left_sub);
+        h = hud_hash_i32(h, (int32_t)st->split.left_theme);
+        h = hud_hash_str(h, st->split.right_title);
+        h = hud_hash_str(h, st->split.right_sub);
+        h = hud_hash_i32(h, (int32_t)st->split.right_theme);
+    }
+
+    h = hud_hash_qf(h, st->formula_opacity, 256.0f);
+    if (st->formula_banner && st->formula_opacity > 0.01f) {
+        h = hud_hash_str(h, st->formula_banner);
+        h = hud_hash_i32(h, (int32_t)st->formula_theme);
+    }
+
+    h = hud_hash_i32(h, st->summary_local_t >= 0.0f ? (int32_t)lroundf(st->summary_local_t * 60.0f) : -1);
+    return h;
+}
+
 void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudState *st) {
     cairo_t *cr = hud->cr;
     double W = (double)hud->width;
     double H = (double)hud->height;
+    int prog_px = (int)lround(W * (double)clampf(st->progress, 0.0f, 1.0f));
+    uint64_t h = yt_hud_state_hash(st);
+
+    if (hud->has_cache && hud->cached_hash == h && st->transition_dim <= 0.005f) {
+        if (hud->cached_prog_px != prog_px) {
+            hud_update_progress_bar_only(cr, W, 180.0, 155.0, 5.0, st->progress);
+            hud->cached_prog_px = prog_px;
+        }
+        hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);
+        return;
+    }
 
     cairo_save(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -491,8 +579,7 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
     if (st->sub_opacity > 0.01f && st->sub_pill_text) {
         double sop = st->sub_opacity;
         PangoLayout *pl = pango_cairo_create_layout(cr);
-        PangoFontDescription *pd = pango_font_description_from_string("Inter Bold 18");
-        pango_layout_set_font_description(pl, pd);
+        pango_layout_set_font_description(pl, hud_get_cached_font("Inter Bold 18"));
         pango_layout_set_text(pl, st->sub_pill_text, -1);
         int pw_t, ph_t;
         pango_layout_get_pixel_size(pl, &pw_t, &ph_t);
@@ -511,12 +598,15 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
         cairo_move_to(cr, px + 28.0, py + (ph - ph_t) * 0.5);
         cairo_set_source_rgba(cr, 0.88, 0.96, 1.0, sop);
         pango_cairo_show_layout(cr, pl);
-        pango_font_description_free(pd);
         g_object_unref(pl);
     }
 
     // 11. Smooth dip-to-dark cinematic scene transition veil
     hud_draw_transition_veil(cr, W, H, st->transition_dim, 0.012, 0.024, 0.055, 0.92f);
+
+    hud->cached_hash = h;
+    hud->cached_prog_px = prog_px;
+    hud->has_cache = 1;
 
     // Fast 64-bit word-skipping premultiplied BGRA -> straight RGBA over Vulkan frame
     hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);

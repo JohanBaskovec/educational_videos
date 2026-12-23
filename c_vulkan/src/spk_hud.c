@@ -16,10 +16,12 @@
 #define draw_text_aligned hud_draw_text_aligned
 
 void spk_hud_init(SpkHudCairo *hud, int width, int height) {
+    memset(hud, 0, sizeof(*hud));
     hud->width = width;
     hud->height = height;
     hud->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
     hud->cr = cairo_create(hud->surface);
+    hud->cached_prog_px = -1;
 }
 
 void spk_hud_destroy(SpkHudCairo *hud) {
@@ -443,10 +445,89 @@ static void draw_signal_lab(cairo_t *cr, double W, double H, const SpkLabPanel *
     }
 }
 
+static uint64_t spk_hud_state_hash(const SpkHudState *st) {
+    uint64_t h = hud_hash_init();
+    h = hud_hash_str(h, st->headline_markup);
+    h = hud_hash_str(h, st->sub_pill_text);
+    h = hud_hash_str(h, st->act_badge);
+    h = hud_hash_qf(h, st->head_opacity, 256.0f);
+    h = hud_hash_qf(h, st->sub_opacity, 256.0f);
+    h = hud_hash_qf(h, st->transition_dim, 256.0f);
+
+    h = hud_hash_i32(h, st->callout_count);
+    for (int i = 0; i < st->callout_count && i < SPK_MAX_CALLOUTS; i++) {
+        const SpkCallout *c = &st->callouts[i];
+        h = hud_hash_qf(h, c->opacity, 256.0f);
+        if (c->opacity > 0.01f) {
+            h = hud_hash_qf(h, c->anchor_x, 2.0f);
+            h = hud_hash_qf(h, c->anchor_y, 2.0f);
+            h = hud_hash_qf(h, c->box_x, 2.0f);
+            h = hud_hash_qf(h, c->box_y, 2.0f);
+            h = hud_hash_i32(h, (int32_t)c->theme);
+            h = hud_hash_str(h, c->text);
+        }
+    }
+
+    h = hud_hash_qf(h, st->quiz_opacity, 256.0f);
+    if (st->quiz_opacity > 0.01f && st->quiz_secs > 0.0f) {
+        h = hud_hash_qf(h, st->quiz_secs, 10.0f);
+        h = hud_hash_str(h, st->quiz_prompt);
+    }
+
+    h = hud_hash_i32(h, st->demo_active);
+    if (st->demo_active && st->demo_opacity > 0.01f) {
+        h = hud_hash_qf(h, st->demo_opacity, 256.0f);
+        h = hud_hash_qf(h, st->demo_progress, 500.0f);
+        h = hud_hash_str(h, st->demo_title);
+        h = hud_hash_str(h, st->demo_stage_label);
+    }
+
+    h = hud_hash_qf(h, st->formula_opacity, 256.0f);
+    if (st->formula_banner && st->formula_opacity > 0.01f) {
+        h = hud_hash_str(h, st->formula_banner);
+        h = hud_hash_i32(h, (int32_t)st->formula_theme);
+    }
+
+    h = hud_hash_i32(h, st->lab.enabled);
+    if (st->lab.enabled && st->lab.opacity > 0.01f && st->lab.mode != LAB_NONE) {
+        h = hud_hash_qf(h, st->lab.opacity, 256.0f);
+        h = hud_hash_i32(h, (int32_t)st->lab.mode);
+        h = hud_hash_qf(h, st->lab.phase, 256.0f);
+        h = hud_hash_qf(h, st->lab.param1, 256.0f);
+        h = hud_hash_qf(h, st->lab.param2, 256.0f);
+        h = hud_hash_str(h, st->lab.title);
+        h = hud_hash_str(h, st->lab.badge);
+        h = hud_hash_str(h, st->lab.footer);
+    }
+
+    h = hud_hash_i32(h, st->split.enabled);
+    if (st->split.enabled && st->split.opacity > 0.01f) {
+        h = hud_hash_qf(h, st->split.opacity, 256.0f);
+        h = hud_hash_str(h, st->split.left_title);
+        h = hud_hash_str(h, st->split.left_sub);
+        h = hud_hash_i32(h, (int32_t)st->split.left_theme);
+        h = hud_hash_str(h, st->split.right_title);
+        h = hud_hash_str(h, st->split.right_sub);
+        h = hud_hash_i32(h, (int32_t)st->split.right_theme);
+    }
+    return h;
+}
+
 void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHudState *st) {
     cairo_t *cr = hud->cr;
     double W = (double)hud->width;
     double H = (double)hud->height;
+    int prog_px = (int)lround(W * (double)clampf(st->progress, 0.0f, 1.0f));
+    uint64_t h = spk_hud_state_hash(st);
+
+    if (hud->has_cache && hud->cached_hash == h && st->transition_dim <= 0.005f) {
+        if (hud->cached_prog_px != prog_px) {
+            hud_update_progress_bar_only(cr, W, 175.0, 150.0, 5.0, st->progress);
+            hud->cached_prog_px = prog_px;
+        }
+        hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);
+        return;
+    }
 
     cairo_save(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -584,6 +665,10 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
 
     // 10. Smooth scene transition dip-to-dark veil
     hud_draw_transition_veil(cr, W, H, st->transition_dim, 0.008, 0.014, 0.032, 1.0f);
+
+    hud->cached_hash = h;
+    hud->cached_prog_px = prog_px;
+    hud->has_cache = 1;
 
     // Fast 64-bit word-skipping Cairo BGRA -> Vulkan RGBA8 compositing
     hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);

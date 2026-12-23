@@ -25,7 +25,7 @@ C_END=""
 DO_MUX="auto"
 TMP_DIR="/tmp/vk_chunks_persist"
 FPS=30
-MSAA=2
+MSAA=1
 CRF=19
 MAXRATE=4200
 
@@ -89,17 +89,19 @@ run_chunk() {
     echo "[done]  chunk $c: $(tail -n 1 "${out_c}.log")"
 }
 
-ACTIVE_PIDS=()
+# Dynamic worker pool using Bash wait -n so any finished chunk frees its CPU slot immediately
+RUNNING_JOBS=0
 for ((c=C_START; c<=C_END; c++)); do
     run_chunk "$c" &
-    ACTIVE_PIDS+=($!)
-    if (( ${#ACTIVE_PIDS[@]} >= MAX_JOBS )); then
-        wait "${ACTIVE_PIDS[0]}"
-        ACTIVE_PIDS=("${ACTIVE_PIDS[@]:1}")
+    RUNNING_JOBS=$((RUNNING_JOBS + 1))
+    if (( RUNNING_JOBS >= MAX_JOBS )); then
+        wait -n
+        RUNNING_JOBS=$((RUNNING_JOBS - 1))
     fi
 done
-for pid in "${ACTIVE_PIDS[@]}"; do
-    wait "$pid"
+while (( RUNNING_JOBS > 0 )); do
+    wait -n
+    RUNNING_JOBS=$((RUNNING_JOBS - 1))
 done
 
 if [[ "$DO_MUX" == "yes" || "$DO_MUX" == "--mux" ]] || [[ "$DO_MUX" == "auto" && "$C_START" == "0" && "$C_END" == "$((TOTAL_CHUNKS - 1))" ]]; then

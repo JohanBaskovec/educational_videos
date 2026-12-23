@@ -176,10 +176,13 @@ int vk_engine_init(VkEngine *vk, uint32_t width, uint32_t height, VkSampleCountF
             VK_VERSION_MINOR(props.apiVersion),
             VK_VERSION_PATCH(props.apiVersion));
 
-    // Clamp MSAA if unsupported
+    // Clamp MSAA if unsupported (e.g., Lavapipe supports 1x and 4x, not 2x)
     VkSampleCountFlags supported = props.limits.framebufferColorSampleCounts & props.limits.framebufferDepthSampleCounts;
     if (!(supported & vk->msaa)) {
+        VkSampleCountFlagBits req = vk->msaa;
         vk->msaa = VK_SAMPLE_COUNT_1_BIT;
+        fprintf(stderr, "[Vulkan] Requested MSAA %dx unsupported on this device, falling back to 1x (supported mask: 0x%x)\n",
+                (int)req, (unsigned)supported);
     }
 
     // Find graphics queue family
@@ -650,7 +653,25 @@ void vk_engine_draw_mesh(VkEngine *vk, int mesh_id, const PbrPush *push, int tra
         vkCmdBindIndexBuffer(vk->cmd, sl->ibuf, 0, VK_INDEX_TYPE_UINT32);
         vk->active_slab = gm->slab_id;
     }
-    vkCmdPushConstants(vk->cmd, vk->pbr_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PbrPush), push);
+    // Pre-linearize per-draw uniform sRGB albedo/emissive & roughness envAtten once on CPU (eliminates 7 pow() calls per pixel!)
+    PbrPush p = *push;
+    if (p.matParams.w <= 0.5f) {
+        p.baseColor.x = p.baseColor.x > 0.0f ? powf(p.baseColor.x, 2.2f) : 0.0f;
+        p.baseColor.y = p.baseColor.y > 0.0f ? powf(p.baseColor.y, 2.2f) : 0.0f;
+        p.baseColor.z = p.baseColor.z > 0.0f ? powf(p.baseColor.z, 2.2f) : 0.0f;
+        if (p.emissive.w > 0.001f) {
+            float ea = p.emissive.w;
+            p.emissive.x = (p.emissive.x > 0.0f ? powf(p.emissive.x, 2.2f) : 0.0f) * ea;
+            p.emissive.y = (p.emissive.y > 0.0f ? powf(p.emissive.y, 2.2f) : 0.0f) * ea;
+            p.emissive.z = (p.emissive.z > 0.0f ? powf(p.emissive.z, 2.2f) : 0.0f) * ea;
+        } else {
+            p.emissive.x = p.emissive.y = p.emissive.z = 0.0f;
+        }
+        float r = clampf(p.matParams.x, 0.05f, 0.98f);
+        float env_atten = powf(clampf(1.0f - r * 0.85f, 0.05f, 1.0f), 1.65f);
+        p.matParams.w = -env_atten; // Always < 0 (preserves lit branch w <= 0.5)
+    }
+    vkCmdPushConstants(vk->cmd, vk->pbr_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PbrPush), &p);
     vkCmdDrawIndexed(vk->cmd, gm->index_count, 1, gm->first_index, gm->vertex_offset, 0);
 }
 

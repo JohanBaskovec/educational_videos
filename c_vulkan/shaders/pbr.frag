@@ -37,10 +37,17 @@ float fastPow5(float x) {
     return x2 * x2 * x;
 }
 
-vec3 sampleStudioEnv(vec3 R, float roughness) {
+// Fast linear -> sRGB (x^(1/2.2)): 2 hardware sqrt instructions instead of 3 transcendental pow(), max err < 0.004 (~1/255)
+vec3 fastLinearToSrgb(vec3 x) {
+    vec3 c = max(x, vec3(0.0));
+    vec3 s1 = sqrt(c);
+    vec3 s2 = sqrt(s1);
+    return clamp(-0.05077 * c + 0.95526 * s1 + 0.09551 * s2, 0.0, 1.0);
+}
+
+vec3 sampleStudioEnv(vec3 R, float roughness, float envAtten) {
     vec3 col = mix(vec3(0.025, 0.042, 0.088), vec3(0.075, 0.135, 0.235), clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
     float sharp = mix(36.0, 2.5, roughness);
-    float envAtten = pow(clamp(1.0 - roughness * 0.85, 0.05, 1.0), 1.65);
     float d0 = dot(R, ENV_L0);
     if (d0 > 0.0) col += vec3(1.05, 1.14, 1.28) * (pow(d0, sharp) * (1.15 * envAtten));
     float d1 = dot(R, ENV_L1);
@@ -130,7 +137,7 @@ void main() {
             return;
         }
         vec3 c = acesToneMap(pc.baseColor.rgb * 1.15);
-        vec3 srgb = pow(c, vec3(1.0 / 2.2));
+        vec3 srgb = fastLinearToSrgb(c);
         float a = pc.baseColor.a;
         if (isFloorFade) {
             float rad = length(inWorldPos.xz);
@@ -146,10 +153,9 @@ void main() {
     vec3 V = normalize(frame.camPos.xyz - inWorldPos);
     float NdotV = max(dot(N, V), 0.0);
 
-    vec3 albedo = pow(max(pc.baseColor.rgb, vec3(0.0)), vec3(2.2));
-    vec3 emisTerm = (pc.emissive.a > 0.001)
-        ? (pow(max(pc.emissive.rgb, vec3(0.0)), vec3(2.2)) * pc.emissive.a)
-        : vec3(0.0);
+    // Already pre-linearized & pre-scaled once per draw call on CPU!
+    vec3 albedo = pc.baseColor.rgb;
+    vec3 emisTerm = pc.emissive.rgb;
 
     // Special Volumetric / Subsurface Matte Shading for Storm Clouds!
     if (isCloudSSS) {
@@ -181,13 +187,14 @@ void main() {
         color += emisTerm * (0.18 + 0.82 * strikeMask) * (0.72 + 0.50 * n);
 
         color = acesToneMap(color * 1.08);
-        color = pow(color, vec3(1.0 / 2.2));
+        color = fastLinearToSrgb(color);
         outColor = vec4(color, pc.baseColor.a);
         return;
     }
 
     float roughness = clamp(pc.matParams.x, 0.05, 0.98);
     float metallic = clamp(pc.matParams.y, 0.0, 1.0);
+    float envAtten = max(-pc.matParams.w, 0.0);
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
     float specDamp = mix(1.0, 0.18, smoothstep(0.65, 0.96, roughness));
     float k_dir = (roughness + 1.0);
@@ -209,7 +216,7 @@ void main() {
     }
 
     vec3 R = reflect(-V, N);
-    vec3 envSpec = sampleStudioEnv(R, roughness);
+    vec3 envSpec = sampleStudioEnv(R, roughness, envAtten);
     vec3 F_env = F0 + (max(vec3(1.0 - roughness), F0) - F0) * fastPow5(clamp(1.0 - NdotV, 0.0, 1.0));
     vec3 hemiDiff = mix(vec3(0.025, 0.038, 0.082), vec3(0.19, 0.29, 0.48), N.y * 0.5 + 0.5);
     float envScale = mix(0.62, 1.28, metallic) * mix(1.0, 0.25, smoothstep(0.60, 0.96, roughness));
@@ -232,7 +239,7 @@ void main() {
     }
 
     color = acesToneMap(color * 1.12);
-    vec3 srgb = pow(color, vec3(1.0 / 2.2));
+    vec3 srgb = fastLinearToSrgb(color);
 
     // Seamless infinite cyclorama studio floor fade (eliminates the sharp horizon rectangle!)
     if (isFloorFade) {
