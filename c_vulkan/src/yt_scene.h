@@ -50,8 +50,13 @@ typedef struct {
 typedef struct {
     ElectricityScene base;
     // Extra 16:9 widescreen procedural meshes
-    int m_water_pipe_glass;   // Glass loop for Water Analogy (left half)
+    int m_water_pipe_glass;   // Glass loop for Water Analogy (full)
+    int m_water_pipe_open;    // Glass water loop with top gap for live-pinching flexible sleeve
+    int m_cyl_open;           // Open-ended unit cylinder (no internal end-caps) for seamless glass sleeve
+    int m_water_elec_low;     // Right-side Water Analogy electric lower copper wire
+    int m_water_elec_up;      // Right-side Water Analogy electric upper copper wire
     Vec3 water_loop_pts[14];
+    Vec3 water_elec_pts[17];
     int m_lightning_bolt;     // Forked fractal 3D lightning strike variant A
     int m_lightning_branch;   // Forked fractal 3D lightning strike variant B
     int m_storm_cloud;        // Marching-tetrahedra organic cumulonimbus cloud
@@ -83,6 +88,8 @@ typedef struct {
     Vec3 solar_loop_pts[8];
     int m_yt_cap_tl, m_yt_cap_bl, m_yt_cap_tr, m_yt_cap_br; // Clean zero-loop capacitor leads
     int m_yt_3ph_line[3];     // Sagging catenary 3-phase high-voltage lines
+    int m_tr_pri_coil;        // Precision-fitted 4-turn transformer primary coil (x=-1.55)
+    int m_tr_sec_coil;        // Precision-fitted 12-turn transformer secondary coil (x=+1.55)
 } YtScene;
 
 // Helper for 16:9 callouts with generous widescreen safe margins

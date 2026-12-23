@@ -198,6 +198,59 @@ static inline Vec3 catmull_rom_eval(const Vec3 *pts, int count, float u, int clo
     );
 }
 
+// Constant-speed Euclidean arc-length polyline evaluator (open or closed)
+static inline Vec3 poly_eval_arclen(const Vec3 *pts, int count, float u, int closed) {
+    if (count < 2) return pts[0];
+    int nseg = closed ? count : (count - 1);
+    float total = 0.0f;
+    for (int i = 0; i < nseg; i++) {
+        int j = (i + 1) % count;
+        total += v3_len(v3_sub(pts[j], pts[i]));
+    }
+    if (total < 1e-6f) return pts[0];
+    float uu = closed ? fmodf(fmodf(u, 1.0f) + 1.0f, 1.0f) : clampf(u, 0.0f, 1.0f);
+    float target = uu * total;
+    float acc = 0.0f;
+    for (int i = 0; i < nseg; i++) {
+        int j = (i + 1) % count;
+        float slen = v3_len(v3_sub(pts[j], pts[i]));
+        if (acc + slen >= target || i == nseg - 1) {
+            float frac = (slen > 1e-6f) ? clampf((target - acc) / slen, 0.0f, 1.0f) : 0.0f;
+            return v3_lerp(pts[i], pts[j], frac);
+        }
+        acc += slen;
+    }
+    return pts[closed ? 0 : count - 1];
+}
+
+// Constant-speed Euclidean arc-length Catmull-Rom spline evaluator (open or closed)
+static inline Vec3 catmull_rom_eval_arclen(const Vec3 *pts, int count, float u, int closed) {
+    if (count < 2) return pts[0];
+    enum { N = 96 };
+    Vec3 samples[N + 1];
+    float cum[N + 1];
+    cum[0] = 0.0f;
+    samples[0] = catmull_rom_eval(pts, count, 0.0f, closed);
+    for (int i = 1; i <= N; i++) {
+        float su = (float)i / (float)N;
+        samples[i] = (closed && i == N) ? samples[0] : catmull_rom_eval(pts, count, su, closed);
+        cum[i] = cum[i - 1] + v3_len(v3_sub(samples[i], samples[i - 1]));
+    }
+    float total = cum[N];
+    if (total < 1e-6f) return samples[0];
+    float uu = closed ? fmodf(fmodf(u, 1.0f) + 1.0f, 1.0f) : clampf(u, 0.0f, 1.0f);
+    float target = uu * total;
+    int lo = 0, hi = N;
+    while (lo + 1 < hi) {
+        int mid = (lo + hi) >> 1;
+        if (cum[mid] <= target) lo = mid;
+        else hi = mid;
+    }
+    float slen = cum[lo + 1] - cum[lo];
+    float frac = (slen > 1e-6f) ? clampf((target - cum[lo]) / slen, 0.0f, 1.0f) : 0.0f;
+    return v3_lerp(samples[lo], samples[lo + 1], frac);
+}
+
 static inline float lcg_next(uint32_t *state) {
     *state = (*state) * 1664525u + 1013904223u;
     return (float)(*state) / 4294967296.0f;

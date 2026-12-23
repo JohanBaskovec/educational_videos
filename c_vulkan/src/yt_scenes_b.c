@@ -3,10 +3,7 @@
 #include <string.h>
 
 static Vec3 eval_poly_b(const Vec3 *pts, int count, float u) {
-    float f = clampf(u, 0.0f, 0.9999f) * (float)(count - 1);
-    int i0 = (int)f;
-    if (i0 >= count - 1) i0 = count - 2;
-    return v3_lerp(pts[i0], pts[i0 + 1], f - (float)i0);
+    return poly_eval_arclen(pts, count, u, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -294,17 +291,38 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
                                             v4(1.0f, 0.40f, 0.30f, 1.0f), v4(1.0f, 0.30f, 0.20f, tripped ? 0.15f : 1.8f * leak), 0.3f, 0.4f, 0, 0);
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &lwire, 0);
             }
+            // Pulsing crimson magnetic imbalance flux halo around the ferrite toroid while leak is detected!
+            if (leak > 0.2f && !tripped) {
+                float mp = 0.65f + 0.35f * sinf(t * 11.0f);
+                Vec3 tp = m4_mul_point(gm, v3(0.0f, 0.15f, 0.25f));
+                GlowPush mg = { .centerAndSize = v4(tp.x, tp.y, tp.z, 2.85f * mp),
+                                .colorInner = v4(1.0f, 0.42f, 0.28f, 0.42f * leak * mp),
+                                .colorOuter = v4(0.98f, 0.14f, 0.22f, 0.0f) };
+                vk_engine_draw_glow(vk, &mg);
+            }
+            // Crisp blue-white electrical snap arc right as the GFCI relay blade flips open (< 30 ms)!
+            if (tripped && ltb < 13.55f) {
+                float af = clampf(1.0f - (ltb - 13.0f) / 0.55f, 0.0f, 1.0f);
+                Vec3 ap = m4_mul_point(gm, v3(-2.18f, 0.56f, 0.26f));
+                GlowPush ag = { .centerAndSize = v4(ap.x, ap.y, ap.z, 1.45f * af),
+                                .colorInner = v4(0.90f, 0.98f, 1.0f, af),
+                                .colorOuter = v4(0.24f, 0.85f, 1.0f, 0.0f) };
+                vk_engine_draw_glow(vk, &ag);
+            }
 
-            // Flowing electrons (stop dead the millisecond tripped == 1!)
+            // Flowing electrons (stop cleanly when tripped!)
             float spd = tripped ? 0.0f : 0.42f;
             float flow_t = tripped ? 13.0f : ltb;
-            for (int i = 0; i < 10; i++) {
-                float u1 = fmodf((float)i / 10.0f + flow_t * spd, 1.0f);
-                sc_draw_electron_colored(vk, sc, gm, v3(lerpf(-3.4f, 3.4f, u1), 0.52f, 0.08f), 0.78f,
-                                         v3(1.0f, 0.88f, 0.88f), v3(0.98f, 0.36f, 0.44f), tripped ? 0.30f : 0.95f);
-                float u2 = fmodf((float)i / 10.0f + flow_t * spd * (leak > 0.2f ? 0.82f : 1.0f), 1.0f);
-                sc_draw_electron_colored(vk, sc, gm, v3(lerpf(3.4f, -3.4f, u2), -0.22f, 0.08f), 0.78f,
-                                         v3(0.85f, 0.96f, 1.0f), v3(0.22f, 0.74f, 0.97f), tripped ? 0.30f : 0.95f);
+            float e_op = tripped ? (0.30f * (1.0f - smoothstepf(13.0f, 13.5f, ltb))) : 0.95f;
+            if (e_op > 0.02f) {
+                for (int i = 0; i < 10; i++) {
+                    float u1 = fmodf((float)i / 10.0f + flow_t * spd, 1.0f);
+                    sc_draw_electron_colored(vk, sc, gm, v3(lerpf(-3.4f, 3.4f, u1), 0.52f, 0.08f), 0.78f,
+                                             v3(1.0f, 0.88f, 0.88f), v3(0.98f, 0.36f, 0.44f), e_op);
+                    float u2 = fmodf((float)i / 10.0f + flow_t * spd * (leak > 0.2f ? 0.82f : 1.0f), 1.0f);
+                    sc_draw_electron_colored(vk, sc, gm, v3(lerpf(3.4f, -3.4f, u2), -0.22f, 0.08f), 0.78f,
+                                             v3(0.85f, 0.96f, 1.0f), v3(0.22f, 0.74f, 0.97f), e_op);
+                }
             }
             if (leak > 0.2f && !tripped) {
                 for (int i = 0; i < 3; i++) {
@@ -394,20 +412,23 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         yt_draw_led(vk, sc, m4_mul(gm, m4_trs(v3(1.95f, -0.05f, 0), v3(0, 0, 0), v3(1.05f, 1.05f, 1.05f))),
                     flash * 2.4f, v3(1.0f, 0.98f, 0.88f), v3(0.35f, 0.92f, 1.0f));
 
-        // Charge / Discharge electrons aligned exactly along our clean zero-loop copper wire arcs!
-        static const Vec3 e_chg[4] = { {-2.05f, -0.92f, 0.08f}, {-2.05f, -1.78f, 0.08f}, {-0.42f, -1.78f, 0.08f}, {-0.42f, -1.02f, 0.08f} };
-        static const Vec3 e_dis[4] = { { 0.42f,  1.02f, 0.08f}, { 0.42f,  1.82f, 0.08f}, { 1.95f,  1.82f, 0.08f}, { 1.95f,  0.50f, 0.08f} };
+        // Charge / Discharge electrons along BOTH top & bottom wires of the active loop at constant arc-length speed!
+        static const Vec3 e_chg_bot[4] = { {-2.05f, -0.92f, 0.08f}, {-2.05f, -1.78f, 0.08f}, {-0.42f, -1.78f, 0.08f}, {-0.42f, -1.02f, 0.08f} };
+        static const Vec3 e_chg_top[4] = { {-0.42f,  1.02f, 0.08f}, {-0.42f,  1.82f, 0.08f}, {-2.05f,  1.82f, 0.08f}, {-2.05f,  0.88f, 0.08f} };
+        static const Vec3 e_dis_top[4] = { { 0.42f,  1.02f, 0.08f}, { 0.42f,  1.82f, 0.08f}, { 1.95f,  1.82f, 0.08f}, { 1.95f,  0.50f, 0.08f} };
+        static const Vec3 e_dis_bot[4] = { { 1.95f, -0.78f, 0.08f}, { 1.95f, -1.78f, 0.08f}, { 0.42f, -1.78f, 0.08f}, { 0.42f, -1.02f, 0.08f} };
         if (!dis) {
-            for (int i = 0; i < 6; i++) {
-                float u = fmodf((float)i / 6.0f + lt * 0.35f, 1.0f);
-                Vec3 p = catmull_rom_eval(e_chg, 4, u, 0);
-                sc_draw_electron(vk, sc, gm, p, 0.80f, 0.95f * (1.0f - chg * 0.55f));
+            float op_c = 0.95f * (1.0f - chg * 0.50f);
+            for (int i = 0; i < 7; i++) {
+                float u = fmodf((float)i / 7.0f + lt * 0.36f, 1.0f);
+                sc_draw_electron(vk, sc, gm, catmull_rom_eval_arclen(e_chg_bot, 4, u, 0), 0.80f, op_c);
+                sc_draw_electron(vk, sc, gm, catmull_rom_eval_arclen(e_chg_top, 4, u, 0), 0.80f, op_c);
             }
         } else if (flash > 0.04f) {
-            for (int i = 0; i < 9; i++) {
-                float u = fmodf((float)i / 9.0f + (lt - cf) * 1.45f, 1.0f);
-                Vec3 p = catmull_rom_eval(e_dis, 4, u, 0);
-                sc_draw_electron_colored(vk, sc, gm, p, 0.90f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
+            for (int i = 0; i < 8; i++) {
+                float u = fmodf((float)i / 8.0f + (lt - cf) * 1.45f, 1.0f);
+                sc_draw_electron_colored(vk, sc, gm, catmull_rom_eval_arclen(e_dis_top, 4, u, 0), 0.88f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
+                sc_draw_electron_colored(vk, sc, gm, catmull_rom_eval_arclen(e_dis_bot, 4, u, 0), 0.88f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
             }
         }
 
@@ -480,15 +501,28 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         yt_draw_led(vk, sc, m4_mul(gm, m4_trs(v3(2.85f, 0.20f, 0), v3(0, 0, 0), v3(1.1f, 1.1f, 1.1f))),
                     rev ? 0.0f : 1.45f, v3(0.65f, 1.0f, 0.78f), v3(0.24f, 0.92f, 0.48f));
 
-        // Charge carriers (gliding smoothly in forward bias; bouncing off barrier in reverse!)
-        for (int i = 0; i < 12; i++) {
-            if (!rev) {
-                float x = lerpf(-2.25f, 2.55f, fmodf((float)i / 12.0f + lt * 0.48f, 1.0f));
-                sc_draw_electron_colored(vk, sc, gm, v3(x, 0.05f, 0.68f), 0.82f, v3(0.85f, 1.0f, 0.9f), v3(0.24f, 0.92f, 0.50f), 0.95f);
-            } else {
+        // Charge carriers traversing the ENTIRE closed diode circuit at constant arc-length speed!
+        static const Vec3 diode_full[13] = {
+            {-3.15f,  1.02f, 0.09f}, {-3.15f,  1.38f, 0.09f}, {-2.40f,  1.38f, 0.09f},
+            {-2.40f,  0.05f, 0.09f}, {-1.05f,  0.05f, 0.62f}, { 1.15f,  0.05f, 0.62f},
+            { 2.85f,  0.05f, 0.09f}, { 2.85f, -0.58f, 0.09f}, { 3.16f, -1.24f, 0.09f},
+            { 2.68f, -1.56f, 0.09f}, {-2.98f, -1.56f, 0.09f}, {-3.42f, -1.28f, 0.09f},
+            {-3.15f, -1.02f, 0.09f},
+        };
+        if (!rev) {
+            for (int i = 0; i < 24; i++) {
+                float uu = fmodf((float)i / 24.0f + lt * 0.16f, 1.0f);
+                Vec3 p = poly_eval_arclen(diode_full, 13, uu, 0);
+                // Smoothly keep carriers cleanly in front of diode cylinder body while passing through it
+                if (p.y > -0.25f && p.y < 0.35f && p.x > -1.08f && p.x < 1.18f) p.z = 0.64f;
+                sc_draw_electron_colored(vk, sc, gm, p, 0.80f, v3(0.85f, 1.0f, 0.9f), v3(0.24f, 0.92f, 0.50f), 0.95f);
+            }
+        } else {
+            // Reversed: carriers stall & jitter helplessly on both sides of the widened crimson depletion wall!
+            for (int i = 0; i < 12; i++) {
                 float side = (i < 6) ? -1.0f : 1.0f;
-                float x = side * (0.95f + (float)(i % 6) * 0.28f + 0.08f * sinf(t * 7.0f + i));
-                sc_draw_electron_colored(vk, sc, gm, v3(x, 0.05f, 0.68f), 0.76f, v3(1.0f, 0.78f, 0.80f), v3(0.98f, 0.30f, 0.38f), 0.85f);
+                float x = side * (0.95f + (float)(i % 6) * 0.28f + 0.06f * sinf(t * 7.0f + i));
+                sc_draw_electron_colored(vk, sc, gm, v3(x, 0.05f, 0.64f), 0.74f, v3(1.0f, 0.78f, 0.80f), v3(0.98f, 0.30f, 0.38f), 0.82f);
             }
         }
 
@@ -617,6 +651,18 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
                     float x = lerpf(-3.35f, 2.85f, fmodf((float)i / 14.0f + ltb * 0.75f, 1.0f));
                     sc_draw_electron_colored(vk, sc, gm, v3(x, -0.05f, 0.68f), 0.82f, v3(0.85f, 1.0f, 0.92f), v3(0.24f, 0.95f, 0.52f), out_on);
                 }
+            } else if (ga > 0.25f) {
+                // Input A = 1, Input B = 0 -> electrons pass Gate A and visibly pile up & stop at closed Gate B!
+                for (int i = 0; i < 6; i++) {
+                    float x = lerpf(-3.20f, 0.05f, (float)i / 5.0f) + 0.06f * sinf(t * 6.5f + i * 1.3f);
+                    sc_draw_electron(vk, sc, gm, v3(x, -0.05f, 0.68f), 0.78f, ga * (1.0f - out_on) * 0.92f);
+                }
+            } else {
+                // Both gates closed -> electrons waiting calmly on supply wire before Transistor A
+                for (int i = 0; i < 3; i++) {
+                    float x = lerpf(-3.25f, -2.52f, (float)i / 2.0f) + 0.04f * sinf(t * 5.0f + i);
+                    sc_draw_electron(vk, sc, gm, v3(x, -0.05f, 0.68f), 0.72f, 0.75f * b_op);
+                }
             }
 
             st->formula_banner = out_on > 0.5f ? "AND GATE:  A (1)  AND  B (1)  →  OUTPUT = 1!"
@@ -652,23 +698,31 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         yt_draw_contact_shadow(vk, ys, gm, -2.75f, -2.20f, 0.0f, 2.15f, 0.42f);
         yt_draw_contact_shadow(vk, ys, gm,  2.75f, -2.20f, 0.0f, 2.15f, 0.42f);
 
-        // LEFT LOOP: DC (Green steady one-way march)
+        // Exact closed constant-speed loop matching dcl/dcu wires + vertical lead-ins up into glowing bulb filament!
+        static const Vec3 yt_dcac_pts[14] = {
+            {-1.78f, -1.52f, 0}, {-1.78f, -2.02f, 0}, { 1.24f, -2.02f, 0}, { 1.28f, -1.48f, 0},
+            { 1.26f,  0.42f, 0}, { 1.52f,  0.62f, 0}, { 1.78f,  0.42f, 0}, { 1.78f, -1.48f, 0},
+            { 2.38f, -1.35f, 0}, { 2.48f,  1.45f, 0}, { 2.08f,  1.92f, 0}, {-1.35f,  1.92f, 0},
+            {-1.78f,  1.62f, 0}, {-1.78f,  0.96f, 0},
+        };
+
+        // LEFT LOOP: DC (Green steady one-way march at uniform constant physical speed!)
         Mat4 ml = m4_mul(gm, m4_trs(v3(-2.75f, 0.05f, 0), v3(0, 0.08f, 0), v3(0.76f, 0.76f, 0.76f)));
         sc_draw_battery(vk, sc, m4_mul(ml, m4_trs(v3(-1.78f, -0.25f, 0), v3(0, 0, 0), v3(0.84f, 0.84f, 0.84f))), 1.0f, t);
         PbrPush wdc = sc_make_pbr(ml, v4(0.84f, 0.56f, 0.34f, 1.0f), v4(0, 0, 0, 0), 0.25f, 0.88f, 0, 0);
         vk_engine_draw_mesh(vk, sc->m_dcac_low, &wdc, 0);
         vk_engine_draw_mesh(vk, sc->m_dcac_up, &wdc, 0);
         sc_draw_bulb_opaque(vk, sc, m4_mul(ml, m4_trs(v3(1.52f, -0.35f, 0), v3(0, 0, 0), v3(0.84f, 0.84f, 0.84f))), 0.82f, t, 0);
-        for (int i = 0; i < 14; i++) {
-            float u = fmodf((float)i / 14.0f + lt * 0.26f, 1.0f);
-            Vec3 p = eval_poly_b(sc->dcac_loop, 10, u);
+        for (int i = 0; i < 16; i++) {
+            float u = fmodf((float)i / 16.0f + lt * 0.16f, 1.0f);
+            Vec3 p = poly_eval_arclen(yt_dcac_pts, 14, u, 0);
             if (p.x < -1.25f && p.y > -1.40f && p.y < 0.85f) continue;
             sc_draw_electron_colored(vk, sc, ml, p, 0.86f,
                                      v3(0.86f, 1.0f, 0.90f), v3(0.24f, 0.92f, 0.50f), 0.95f);
         }
         sc_draw_bulb_glass_and_glow(vk, sc, m4_mul(ml, m4_trs(v3(1.52f, -0.35f, 0), v3(0, 0, 0), v3(0.84f, 0.84f, 0.84f))), 0.82f, t, 0.0f);
 
-        // RIGHT LOOP: AC (Beveled Wall Outlet AC Source + Cyan sloshing electrons!)
+        // RIGHT LOOP: AC (Beveled Wall Outlet AC Source + Cyan sloshing electrons at uniform physical amplitude!)
         Mat4 mr = m4_mul(gm, m4_trs(v3(2.75f, 0.05f, 0), v3(0, -0.08f, 0), v3(0.76f, 0.76f, 0.76f)));
         Mat4 acm = m4_mul(mr, m4_trs(v3(-1.78f, -0.25f, 0), v3(0, 0, 0), v3(1, 1, 1)));
         float ac_pulse = 0.40f + 0.60f * fabsf(sinf(t * 4.2f));
@@ -691,10 +745,10 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         vk_engine_draw_mesh(vk, sc->m_dcac_up, &wac, 0);
         float ac_heat = 0.75f + 0.12f * sinf(t * 8.4f);
         sc_draw_bulb_opaque(vk, sc, m4_mul(mr, m4_trs(v3(1.52f, -0.35f, 0), v3(0, 0, 0), v3(0.84f, 0.84f, 0.84f))), ac_heat, t, 0);
-        float slosh = 0.048f * sinf(t * 4.2f);
-        for (int i = 0; i < 14; i++) {
-            float u = fmodf((float)i / 14.0f + slosh + 1.0f, 1.0f);
-            Vec3 p = eval_poly_b(sc->dcac_loop, 10, u);
+        float slosh = 0.036f * sinf(t * 4.2f);
+        for (int i = 0; i < 16; i++) {
+            float u = fmodf((float)i / 16.0f + slosh + 1.0f, 1.0f);
+            Vec3 p = poly_eval_arclen(yt_dcac_pts, 14, u, 0);
             if (p.x < -1.25f && p.y > -1.40f && p.y < 0.85f) continue;
             sc_draw_electron(vk, sc, mr, p, 0.86f, 0.95f);
         }
@@ -874,7 +928,7 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         vk_engine_draw_mesh(vk, sc->m_cyl_closed, &bear, 0);
         vk_engine_draw_mesh(vk, sc->m_cyl_closed, &axle, 0);
 
-        // Spinning Beveled Bar Magnet (Red North + Blue South + Embossed N/S!)
+        // Spinning Beveled Bar Magnet (Red North + Blue South + Embossed N/S!) + Rotating Magnetic Field Loops!
         Mat4 mm = m4_mul(cm, m4_trs(v3(0, 0, 0), v3(0, 0, ang), v3(1, 1, 1)));
         PbrPush mn = sc_make_pbr(m4_mul(mm, m4_trs(v3(0,  0.46f, 0), v3(0, 0, 0), v3(0.44f, 0.92f, 0.40f))),
                                  v4(0.90f, 0.20f, 0.28f, 1.0f), v4(0.95f, 0.22f, 0.30f, 0.28f), 0.28f, 0.42f, 0, 0);
@@ -884,6 +938,13 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &ms, 0);
         yt_draw_pole_letter(vk, sc, m4_mul(mm, m4_trs(v3(0,  0.48f, 0.22f), v3(0, 0, 0), v3(0.58f, 0.58f, 1.0f))), 1);
         yt_draw_pole_letter(vk, sc, m4_mul(mm, m4_trs(v3(0, -0.48f, 0.22f), v3(0, 0, 0), v3(0.58f, 0.58f, 1.0f))), 0);
+        // Translucent sweeping dipole magnetic field loops rotating with the bar magnet!
+        for (int side = -1; side <= 1; side += 2) {
+            PbrPush flp = sc_make_pbr(m4_mul(mm, m4_trs(v3(side * 0.62f, 0, 0), v3(0, 0, 0), v3(0.58f, 0.88f, 0.58f))),
+                                      v4(0.32f, 0.82f, 1.0f, 0.34f + 0.16f * flux_vel),
+                                      v4(0.24f, 0.78f, 1.0f, 0.55f + 0.45f * flux_vel), 0.25f, 0.10f, 0, 1.0f);
+            vk_engine_draw_mesh(vk, sc->m_torus_ring, &flp, 1);
+        }
 
         // Cleanly Routed Gleaming Copper Leads connecting coil ends straight to the bulb's brass socket!
         PbrPush w1 = sc_make_pbr(gm, v4(0.88f, 0.46f, 0.18f, 1.0f), v4(0.25f, 0.10f, 0.02f, 0.10f), 0.22f, 0.90f, 0, 0);
@@ -894,11 +955,33 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         Mat4 bm = m4_mul(gm, m4_trs(v3(2.45f, 0.15f, 0), v3(0, 0, 0), v3(0.95f, 0.95f, 0.95f)));
         sc_draw_bulb_opaque(vk, sc, bm, heat, t, 0);
 
-        // AC sloshing electrons inside the fine helical coil
+        // AC sloshing electrons inside the fine helical coil AND along BOTH copper bulb leads + filament!
         float sl = 0.035f * cosf(ang);
         for (int i = 0; i < 16; i++) {
             float u = clampf((float)i / 16.0f + sl, 0.02f, 0.98f);
             sc_draw_electron(vk, sc, cm, eval_poly_b(ys->gen_fine_pts, 96, u), 0.72f, 0.95f);
+        }
+        static const Vec3 gl_t_pts[5] = {
+            { 0.20f,  1.18f, 0.06f}, { 0.85f,  1.18f, -0.28f}, { 1.35f,  0.15f, -0.28f},
+            { 1.75f, -0.72f, -0.04f}, { 2.32f, -0.72f,  0.06f}
+        };
+        static const Vec3 gl_b_pts[5] = {
+            {-2.90f,  1.18f, 0.06f}, {-3.25f,  0.20f, -0.18f}, {-2.80f, -1.58f, -0.08f},
+            { 0.80f, -1.58f,  0.06f}, { 2.45f, -0.95f,  0.06f}
+        };
+        static const Vec3 g_fil[5] = {
+            { 2.18f, -0.30f, 0.0f}, { 2.15f, 1.02f, 0.0f}, { 2.45f, 1.25f, 0.0f},
+            { 2.75f,  1.02f, 0.0f}, { 2.72f, -0.30f, 0.0f}
+        };
+        for (int i = 0; i < 5; i++) {
+            float u = clampf(((float)i + 0.5f) / 5.0f + sl * 2.2f, 0.04f, 0.96f);
+            sc_draw_electron(vk, sc, gm, catmull_rom_eval_arclen(gl_t_pts, 5, u, 0), 0.66f, 0.90f);
+            sc_draw_electron(vk, sc, gm, catmull_rom_eval_arclen(gl_b_pts, 5, u, 0), 0.66f, 0.90f);
+        }
+        for (int i = 0; i < 3; i++) {
+            float u = clampf(((float)i + 0.5f) / 3.0f + sl * 2.5f, 0.05f, 0.95f);
+            sc_draw_electron_colored(vk, sc, gm, poly_eval_arclen(g_fil, 5, u, 0), 0.62f,
+                                     v3(1.0f, 0.96f, 0.78f), v3(1.0f, 0.74f, 0.16f), 0.92f);
         }
         sc_draw_bulb_glass_and_glow(vk, sc, bm, heat, t, 0.0f);
 
@@ -956,11 +1039,18 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             vk_engine_draw_mesh(vk, ys->m_blade_fan, &blade, 0);
         }
 
-        // Current electrons energizing the rotor
+        // Current electrons energizing the rotor + twin orbiting golden magnetic-torque direction arrowheads!
         for (int i = 0; i < 8; i++) {
             float a = (float)i * (2.0f * PI_F / 8.0f) + spin;
             sc_draw_electron_colored(vk, sc, gm, v3(0.88f * cosf(a), 0.88f * sinf(a), 0.12f), 0.68f,
                                      v3(0.85f, 1.0f, 0.92f), v3(0.24f, 0.92f, 0.52f), 0.90f);
+        }
+        for (int k = 0; k < 2; k++) {
+            float ta = spin * 0.65f + (float)k * PI_F;
+            Vec3 tp = v3(1.16f * cosf(ta), 1.16f * sinf(ta), 0.95f);
+            PbrPush tarr = sc_make_pbr(m4_mul(gm, m4_trs(tp, v3(0, 0, ta), v3(0.55f, 0.65f, 0.55f))),
+                                       v4(1.0f, 0.82f, 0.24f, 1.0f), v4(1.0f, 0.72f, 0.12f, 1.6f), 0.22f, 0.35f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_cone, &tarr, 0);
         }
 
         yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(0, 0.85f, 0.10f)), 0.0f, -180.0f,
@@ -1041,57 +1131,118 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     }
 
     // =========================================================================
-    // 26. YT_TRANSFORMER (17.38s) — Dark Gunmetal Laminated Iron Core + Copper Coils
+    // 26. YT_TRANSFORMER (17.38s) — Dark Gunmetal Laminated Iron Core + Precision Copper Coils
     // =========================================================================
     else if (sid == YT_TRANSFORMER) {
-        Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.12f, 0.08f * sinf(t * 0.45f), 0), v3(1.12f, 1.12f, 1.12f));
+        Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.12f, 0.08f * sinf(t * 0.45f), 0), v3(1.10f, 1.10f, 1.10f));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
-        yt_draw_contact_shadow(vk, ys, gm, 0.0f, -2.25f, 0.0f, 2.55f, 0.48f);
+        yt_draw_contact_shadow(vk, ys, gm, 0.0f, -2.25f, 0.0f, 2.65f, 0.48f);
 
         float flux = fabsf(sinf(t * 3.8f));
-        // Rich dark gunmetal laminated silicon-steel core (cool steel sheen so golden flux orbs pop!)
+        // Rich dark gunmetal laminated silicon-steel core (inner vertical window y = -1.09..+1.09 clears both coils cleanly!)
         Vec4 ic = v4(0.16f, 0.21f, 0.29f, 1.0f);
         Vec4 ie = v4(0.20f, 0.34f, 0.56f, 0.06f);
-        PbrPush ct = sc_make_pbr(m4_mul(gm, m4_trs(v3(0,  1.25f, 0), v3(0, 0, 0), v3(3.62f, 0.48f, 0.58f))), ic, ie, 0.36f, 0.86f, 0, 0);
-        PbrPush cb = sc_make_pbr(m4_mul(gm, m4_trs(v3(0, -1.25f, 0), v3(0, 0, 0), v3(3.62f, 0.48f, 0.58f))), ic, ie, 0.36f, 0.86f, 0, 0);
-        PbrPush cl = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.55f, 0, 0), v3(0, 0, 0), v3(0.50f, 2.15f, 0.58f))), ic, ie, 0.36f, 0.86f, 0, 0);
-        PbrPush cr = sc_make_pbr(m4_mul(gm, m4_trs(v3( 1.55f, 0, 0), v3(0, 0, 0), v3(0.50f, 2.15f, 0.58f))), ic, ie, 0.36f, 0.86f, 0, 0);
+        PbrPush ct = sc_make_pbr(m4_mul(gm, m4_trs(v3(0,  1.32f, 0), v3(0, 0, 0), v3(3.64f, 0.46f, 0.56f))), ic, ie, 0.36f, 0.86f, 0, 0);
+        PbrPush cb = sc_make_pbr(m4_mul(gm, m4_trs(v3(0, -1.32f, 0), v3(0, 0, 0), v3(3.64f, 0.46f, 0.56f))), ic, ie, 0.36f, 0.86f, 0, 0);
+        PbrPush cl = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.55f, 0, 0), v3(0, 0, 0), v3(0.50f, 2.24f, 0.56f))), ic, ie, 0.36f, 0.86f, 0, 0);
+        PbrPush cr = sc_make_pbr(m4_mul(gm, m4_trs(v3( 1.55f, 0, 0), v3(0, 0, 0), v3(0.50f, 2.24f, 0.56f))), ic, ie, 0.36f, 0.86f, 0, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &ct, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &cb, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &cl, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &cr, 0);
-        // Dark steel mounting corner bolts on core corners for machined transformer realism
+
+        // Brushed steel mounting bolts on the 4 core corners (completely unobstructed by windings!)
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sy = -1; sy <= 1; sy += 2) {
-                PbrPush bolt = sc_make_pbr(m4_mul(gm, m4_trs(v3(sx * 1.55f, sy * 1.25f, 0.30f), v3(PI_F * 0.5f, 0, 0), v3(0.08f, 0.08f, 0.08f))),
+                PbrPush bolt = sc_make_pbr(m4_mul(gm, m4_trs(v3(sx * 1.55f, sy * 1.32f, 0.29f), v3(PI_F * 0.5f, 0, 0), v3(0.085f, 0.08f, 0.085f))),
                                            v4(0.62f, 0.68f, 0.76f, 1.0f), v4(0, 0, 0, 0), 0.22f, 0.94f, 0, 0);
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &bolt, 0);
             }
         }
 
-        // Primary 4-Turn Coil (Left) & Secondary 12-Turn Coil (Right) in rich warm metallic copper!
-        PbrPush pri = sc_make_pbr(gm, v4(0.90f, 0.44f, 0.14f, 1.0f), v4(0.92f, 0.48f, 0.12f, 0.06f + flux * 0.14f), 0.24f, 0.86f, 0, 0);
-        PbrPush sec = sc_make_pbr(gm, v4(0.92f, 0.48f, 0.14f, 1.0f), v4(0.96f, 0.56f, 0.08f, 0.08f + flux * 0.18f), 0.24f, 0.86f, 0, 0);
-        vk_engine_draw_mesh(vk, sc->m_ext_tr_pri_coil, &pri, 0);
-        vk_engine_draw_mesh(vk, sc->m_ext_tr_sec_coil, &sec, 0);
+        // Primary 4-Turn Coil (Left, x=-1.55) & Secondary 12-Turn Coil (Right, x=+1.55) + Horizontal Side Leads & Terminals
+        Vec4 cu_col = v4(0.91f, 0.46f, 0.14f, 1.0f);
+        PbrPush pri = sc_make_pbr(gm, cu_col, v4(0.92f, 0.48f, 0.12f, 0.05f + flux * 0.10f), 0.24f, 0.88f, 0, 0);
+        PbrPush sec = sc_make_pbr(gm, cu_col, v4(0.94f, 0.52f, 0.12f, 0.06f + flux * 0.12f), 0.24f, 0.88f, 0, 0);
+        vk_engine_draw_mesh(vk, ys->m_tr_pri_coil, &pri, 0);
+        vk_engine_draw_mesh(vk, ys->m_tr_sec_coil, &sec, 0);
 
-        // Pulsing Magnetic Flux Orbs circulating around iron core
-        for (int i = 0; i < 8; i++) {
-            float u = fmodf((float)i / 8.0f + 0.15f * sinf(t * 3.8f) + 1.0f, 1.0f);
-            float perim = u * 4.0f;
-            Vec3 fp;
-            if (perim < 1.0f)      fp = v3(lerpf(-1.55f, 1.55f, perim), 1.25f, 0.38f);
-            else if (perim < 2.0f) fp = v3(1.55f, lerpf(1.25f, -1.25f, perim - 1.0f), 0.38f);
-            else if (perim < 3.0f) fp = v3(lerpf(1.55f, -1.55f, perim - 2.0f), -1.25f, 0.38f);
-            else                   fp = v3(-1.55f, lerpf(-1.25f, 1.25f, perim - 3.0f), 0.38f);
-            sc_draw_electron_colored(vk, sc, gm, fp, 0.76f, v3(1, 0.96f, 0.7f), v3(0.98f, 0.74f, 0.14f), 0.65f + 0.35f * flux);
+        // Horizontal copper lead wires + brass terminal rings on outer left & right sides
+        for (int s = -1; s <= 1; s += 2) {
+            PbrPush pl = sc_make_pbr(m4_mul(gm, m4_trs(v3(-2.36f, s * 0.84f, 0), v3(0, 0, PI_F * 0.5f), v3(0.068f, 0.58f, 0.068f))),
+                                     cu_col, v4(0.92f, 0.48f, 0.12f, 0.05f), 0.24f, 0.88f, 0, 0);
+            PbrPush pt = sc_make_pbr(m4_mul(gm, m4_trs(v3(-2.68f, s * 0.84f, 0), v3(0, 0, 0), v3(0.11f, 0.11f, 0.11f))),
+                                     v4(0.74f, 0.78f, 0.84f, 1.0f), v4(0.18f, 0.74f, 0.96f, 0.22f), 0.22f, 0.92f, 0, 0);
+            PbrPush sl = sc_make_pbr(m4_mul(gm, m4_trs(v3( 2.36f, s * 0.90f, 0), v3(0, 0, PI_F * 0.5f), v3(0.042f, 0.60f, 0.042f))),
+                                     cu_col, v4(0.94f, 0.52f, 0.12f, 0.06f), 0.24f, 0.88f, 0, 0);
+            PbrPush st_term = sc_make_pbr(m4_mul(gm, m4_trs(v3( 2.68f, s * 0.90f, 0), v3(0, 0, 0), v3(0.10f, 0.10f, 0.10f))),
+                                          v4(0.84f, 0.74f, 0.48f, 1.0f), v4(0.98f, 0.76f, 0.18f, 0.22f), 0.22f, 0.92f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &pl, 0);
+            vk_engine_draw_mesh(vk, sc->m_sphere_hi, &pt, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &sl, 0);
+            vk_engine_draw_mesh(vk, sc->m_sphere_hi, &st_term, 0);
         }
 
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-1.85f, 0.65f, 0)), -125.0f, -90.0f,
+        // Exact analytical CYAN AC electrons centered dead-on BOTH copper helices!
+        // Physics: Step-up 3x voltage (4 -> 12 turns) => secondary current amplitude is 1/3 of primary!
+        float ac_s = sinf(t * 3.8f);
+        float du_pri = 0.085f * ac_s;            // 0.34 turns oscillation on 4-turn primary (high current)
+        float du_sec = -(0.085f / 9.0f) * ac_s;  // 0.113 turns (= 1/3 arc displacement!) on 12-turn secondary
+        for (int i = 0; i < 9; i++) {
+            float u1 = clampf(((float)i + 0.5f) / 9.0f + du_pri, 0.02f, 0.98f);
+            float ang1 = PI_F + u1 * 4.0f * 2.0f * PI_F;
+            Vec3 p1 = v3(-1.55f + cosf(ang1) * 0.54f, lerpf(-0.84f, 0.84f, u1), sinf(ang1) * 0.54f);
+            sc_draw_electron(vk, sc, gm, p1, 0.92f, 0.92f);
+        }
+        for (int i = 0; i < 17; i++) {
+            float u2 = clampf(((float)i + 0.5f) / 17.0f + du_sec, 0.02f, 0.98f);
+            float ang2 = u2 * 12.0f * 2.0f * PI_F;
+            Vec3 p2 = v3(1.55f + cosf(ang2) * 0.52f, lerpf(-0.90f, 0.90f, u2), sinf(ang2) * 0.52f);
+            sc_draw_electron(vk, sc, gm, p2, 0.66f, 0.90f);
+        }
+
+        // Glowing GOLDEN Magnetic Flux Loop + Reversing 3D Directional Arrows inside the iron core
+        // (Unmistakably a magnetic field vector — never confused with the cyan electrons inside the copper coils!)
+        float dir = (ac_s >= 0.0f) ? 1.0f : -1.0f;
+        float a_vis = smoothstepf(0.06f, 0.28f, flux);
+        float f_slide = -0.22f * cosf(t * 3.8f); // d/dt(-cos) = +sin => slides smoothly in exact arrow direction!
+        Vec4 fl_col = v4(1.0f, 0.86f, 0.34f, 0.25f + 0.72f * flux);
+        Vec4 fl_em  = v4(1.0f, 0.78f, 0.16f, 0.65f + 1.85f * flux);
+        // Continuous closed rectangular magnetic flux line along the iron core face (passes behind front copper turns!)
+        PbrPush fl_top = sc_make_pbr(m4_mul(gm, m4_trs(v3(0,  1.32f, 0.305f), v3(0, 0, PI_F * 0.5f), v3(0.022f, 3.10f, 0.022f))), fl_col, fl_em, 0.2f, 0.1f, 0, 1);
+        PbrPush fl_bot = sc_make_pbr(m4_mul(gm, m4_trs(v3(0, -1.32f, 0.305f), v3(0, 0, PI_F * 0.5f), v3(0.022f, 3.10f, 0.022f))), fl_col, fl_em, 0.2f, 0.1f, 0, 1);
+        PbrPush fl_l   = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.55f, 0, 0.305f), v3(0, 0, 0), v3(0.022f, 2.64f, 0.022f))), fl_col, fl_em, 0.2f, 0.1f, 0, 1);
+        PbrPush fl_r   = sc_make_pbr(m4_mul(gm, m4_trs(v3( 1.55f, 0, 0.305f), v3(0, 0, 0), v3(0.022f, 2.64f, 0.022f))), fl_col, fl_em, 0.2f, 0.1f, 0, 1);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &fl_top, 1);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &fl_bot, 1);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &fl_l, 1);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &fl_r, 1);
+
+        // 3 bold reversing golden 3D arrowheads on top iron bar + 3 on bottom iron bar (clockwise <-> counter-clockwise!)
+        if (a_vis > 0.01f) {
+            float ascl = 0.72f + 0.28f * a_vis;
+            Vec4 ac_col = v4(1.0f, 0.90f, 0.42f, a_vis);
+            Vec4 ac_em  = v4(1.0f, 0.76f, 0.14f, 1.9f * a_vis);
+            for (int i = 0; i < 3; i++) {
+                float base_x = -0.78f + (float)i * 0.78f;
+                // Top bar arrow (points +X when dir > 0, -X when dir < 0)
+                float xt = base_x + f_slide;
+                PbrPush at = sc_make_pbr(m4_mul(gm, m4_trs(v3(xt, 1.32f, 0.34f), v3(0, 0, -dir * PI_F * 0.5f), v3(1.05f * ascl, 1.25f * ascl, 0.75f * ascl))),
+                                         ac_col, ac_em, 0.22f, 0.2f, 0, 1);
+                vk_engine_draw_mesh(vk, sc->m_cone, &at, 1);
+                // Bottom bar arrow (opposite horizontal direction to complete the magnetic loop!)
+                float xb = base_x - f_slide;
+                PbrPush ab = sc_make_pbr(m4_mul(gm, m4_trs(v3(xb, -1.32f, 0.34f), v3(0, 0, dir * PI_F * 0.5f), v3(1.05f * ascl, 1.25f * ascl, 0.75f * ascl))),
+                                         ac_col, ac_em, 0.22f, 0.2f, 0, 1);
+                vk_engine_draw_mesh(vk, sc->m_cone, &ab, 1);
+            }
+        }
+
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-2.09f, 0.0f, 0)), -235.0f, 0.0f,
                        "4 Turns (Low V)", THEME_CYAN, call_op);
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(0, 1.45f, 0)), 0.0f, -105.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(0, 1.55f, 0)), 0.0f, -88.0f,
                        "Pulsing AC Magnetic Flux", THEME_GOLD, call_op);
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3( 1.85f, 0.65f, 0)), 125.0f, -90.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3( 2.07f, 0.0f, 0)), 235.0f, 0.0f,
                        "12 Turns (3× Higher V!)", THEME_GOLD, call_op);
     }
 
@@ -1169,7 +1320,7 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             };
             for (int i = 0; i < 6; i++) {
                 float u = fmodf((float)i / 6.0f + t * 0.35f + (float)p * 0.333f, 1.0f);
-                sc_draw_electron_colored(vk, sc, gm, catmull_rom_eval(cat, 7, u, 0), 0.56f, v3(1, 1, 1), pcol[p], 0.92f);
+                sc_draw_electron_colored(vk, sc, gm, catmull_rom_eval_arclen(cat, 7, u, 0), 0.56f, v3(1, 1, 1), pcol[p], 0.92f);
             }
         }
 
