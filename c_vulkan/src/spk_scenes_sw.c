@@ -11,7 +11,7 @@
 #define in_span_frac spk_in_span_frac
 
 static int parse_scenes_json(SpkScene *s, const char *path) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = vk_fopen_exe_rel(path, "rb");
     if (!f) { fprintf(stderr, "Failed to open %s\n", path); return -1; }
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);

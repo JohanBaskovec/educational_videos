@@ -74,23 +74,61 @@ void hud_draw_text_aligned(cairo_t *cr, const char *font_str, const char *text,
     g_object_unref(lay);
 }
 
-void hud_draw_vignette_and_progress(cairo_t *cr, double W, double H, float progress,
-                                    double top_h, double bot_h, double bar_h) {
-    cairo_pattern_t *top_g = cairo_pattern_create_linear(0, 0, 0, top_h);
+static cairo_surface_t *g_vig_top_surf = NULL;
+static cairo_surface_t *g_vig_bot_surf = NULL;
+static cairo_pattern_t *g_prog_pat = NULL;
+static int g_vig_w = 0, g_vig_top_h = 0, g_vig_bot_h = 0;
+
+static void hud_ensure_vignette_cache(int iw, int itop, int ibot) {
+    if (g_vig_top_surf && g_vig_w == iw && g_vig_top_h == itop && g_vig_bot_h == ibot) return;
+    if (g_vig_top_surf) { cairo_surface_destroy(g_vig_top_surf); g_vig_top_surf = NULL; }
+    if (g_vig_bot_surf) { cairo_surface_destroy(g_vig_bot_surf); g_vig_bot_surf = NULL; }
+    if (g_prog_pat) { cairo_pattern_destroy(g_prog_pat); g_prog_pat = NULL; }
+
+    g_vig_w = iw;
+    g_vig_top_h = itop;
+    g_vig_bot_h = ibot;
+
+    g_vig_top_surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, iw, itop);
+    cairo_t *ct = cairo_create(g_vig_top_surf);
+    cairo_pattern_t *top_g = cairo_pattern_create_linear(0, 0, 0, (double)itop);
     cairo_pattern_add_color_stop_rgba(top_g, 0.0, 0.012, 0.024, 0.055, 0.72);
     cairo_pattern_add_color_stop_rgba(top_g, 1.0, 0.012, 0.024, 0.055, 0.0);
-    cairo_set_source(cr, top_g);
-    cairo_rectangle(cr, 0, 0, W, top_h);
-    cairo_fill(cr);
+    cairo_set_source(ct, top_g);
+    cairo_rectangle(ct, 0, 0, (double)iw, (double)itop);
+    cairo_fill(ct);
     cairo_pattern_destroy(top_g);
+    cairo_destroy(ct);
 
-    cairo_pattern_t *bot_g = cairo_pattern_create_linear(0, H - bot_h, 0, H);
+    g_vig_bot_surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, iw, ibot);
+    cairo_t *cb = cairo_create(g_vig_bot_surf);
+    cairo_pattern_t *bot_g = cairo_pattern_create_linear(0, 0, 0, (double)ibot);
     cairo_pattern_add_color_stop_rgba(bot_g, 0.0, 0.012, 0.024, 0.055, 0.0);
     cairo_pattern_add_color_stop_rgba(bot_g, 1.0, 0.012, 0.024, 0.055, 0.78);
-    cairo_set_source(cr, bot_g);
+    cairo_set_source(cb, bot_g);
+    cairo_rectangle(cb, 0, 0, (double)iw, (double)ibot);
+    cairo_fill(cb);
+    cairo_pattern_destroy(bot_g);
+    cairo_destroy(cb);
+
+    g_prog_pat = cairo_pattern_create_linear(0, 0, (double)iw, 0);
+    cairo_pattern_add_color_stop_rgba(g_prog_pat, 0.0, 0.220, 0.741, 0.973, 0.95);
+    cairo_pattern_add_color_stop_rgba(g_prog_pat, 0.5, 0.506, 0.549, 0.973, 0.95);
+    cairo_pattern_add_color_stop_rgba(g_prog_pat, 1.0, 0.984, 0.749, 0.141, 0.95);
+}
+
+void hud_draw_vignette_and_progress(cairo_t *cr, double W, double H, float progress,
+                                    double top_h, double bot_h, double bar_h) {
+    int iw = (int)W, itop = (int)top_h, ibot = (int)bot_h;
+    hud_ensure_vignette_cache(iw, itop, ibot);
+
+    cairo_set_source_surface(cr, g_vig_top_surf, 0, 0);
+    cairo_rectangle(cr, 0, 0, W, top_h);
+    cairo_fill(cr);
+
+    cairo_set_source_surface(cr, g_vig_bot_surf, 0, H - bot_h);
     cairo_rectangle(cr, 0, H - bot_h, W, bot_h);
     cairo_fill(cr);
-    cairo_pattern_destroy(bot_g);
 
     cairo_set_source_rgba(cr, 0.58, 0.64, 0.72, 0.16);
     cairo_rectangle(cr, 0, 0, W, bar_h);
@@ -98,14 +136,9 @@ void hud_draw_vignette_and_progress(cairo_t *cr, double W, double H, float progr
 
     double prog_w = W * clampf(progress, 0.0f, 1.0f);
     if (prog_w > 1.0) {
-        cairo_pattern_t *pg = cairo_pattern_create_linear(0, 0, W, 0);
-        cairo_pattern_add_color_stop_rgba(pg, 0.0, 0.220, 0.741, 0.973, 0.95);
-        cairo_pattern_add_color_stop_rgba(pg, 0.5, 0.506, 0.549, 0.973, 0.95);
-        cairo_pattern_add_color_stop_rgba(pg, 1.0, 0.984, 0.749, 0.141, 0.95);
-        cairo_set_source(cr, pg);
+        cairo_set_source(cr, g_prog_pat);
         cairo_rectangle(cr, 0, 0, prog_w, bar_h);
         cairo_fill(cr);
-        cairo_pattern_destroy(pg);
     }
 }
 

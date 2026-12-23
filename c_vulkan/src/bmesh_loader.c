@@ -5,7 +5,7 @@
 
 int bmesh_load(VkEngine *vk, BmeshModel *out, const char *path) {
     memset(out, 0, sizeof(*out));
-    FILE *f = fopen(path, "rb");
+    FILE *f = vk_fopen_exe_rel(path, "rb");
     if (!f) {
         fprintf(stderr, "bmesh_load: failed to open %s\n", path);
         return -1;

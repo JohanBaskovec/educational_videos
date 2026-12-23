@@ -113,6 +113,9 @@ typedef struct {
     int mesh_count;
 } VkEngine;
 
+#include <stdio.h>
+FILE *vk_fopen_exe_rel(const char *rel_path, const char *mode);
+
 int vk_engine_init(VkEngine *vk, uint32_t width, uint32_t height, VkSampleCountFlagBits msaa);
 void vk_engine_destroy(VkEngine *vk);
 

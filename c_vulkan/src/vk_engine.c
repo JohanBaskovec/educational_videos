@@ -1,7 +1,9 @@
+#define _POSIX_C_SOURCE 200809L
 #include "vk_engine.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define VK_CHECK(expr) do { \
     VkResult _r = (expr); \
@@ -84,8 +86,26 @@ static int create_image(VkEngine *vk, uint32_t w, uint32_t h, VkFormat fmt,
     return 0;
 }
 
+FILE *vk_fopen_exe_rel(const char *rel_path, const char *mode) {
+    FILE *f = fopen(rel_path, mode);
+    if (f) return f;
+    char exe[1024];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n > 0) {
+        exe[n] = '\0';
+        char *slash = strrchr(exe, '/');
+        if (slash) {
+            *slash = '\0';
+            char full[1280];
+            snprintf(full, sizeof(full), "%s/%s", exe, rel_path);
+            return fopen(full, mode);
+        }
+    }
+    return NULL;
+}
+
 static VkShaderModule load_shader(VkDevice device, const char *path) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = vk_fopen_exe_rel(path, "rb");
     if (!f) {
         fprintf(stderr, "Failed to open SPIR-V shader: %s\n", path);
         return VK_NULL_HANDLE;
