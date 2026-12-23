@@ -67,6 +67,8 @@ typedef struct {
     int lang_fr;
 } YtHudState;
 
+#include "hud_common.h"
+
 typedef struct {
     int width;
     int height;
@@ -75,6 +77,7 @@ typedef struct {
     uint64_t cached_hash;
     int cached_prog_px;
     int has_cache;
+    HudActiveSpans spans;
 } YtHudCairo;
 
 void yt_hud_init(YtHudCairo *hud, int width, int height);

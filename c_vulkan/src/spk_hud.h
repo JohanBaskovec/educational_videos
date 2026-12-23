@@ -86,6 +86,8 @@ typedef struct {
     SpkSplitPanel split;
 } SpkHudState;
 
+#include "hud_common.h"
+
 typedef struct {
     int width;
     int height;
@@ -94,6 +96,7 @@ typedef struct {
     uint64_t cached_hash;
     int cached_prog_px;
     int has_cache;
+    HudActiveSpans spans;
 } SpkHudCairo;
 
 void spk_hud_init(SpkHudCairo *hud, int width, int height);

@@ -60,9 +60,7 @@ int main(int argc, char **argv) {
     SpkRenderCtx ctx = { &sc, &vk, &hud };
     int rc = 0;
     if (o.keyframes_arg && strcmp(o.keyframes_arg, "all") == 0) {
-        char cmd_mkdir[512];
-        snprintf(cmd_mkdir, sizeof(cmd_mkdir), "mkdir -p '%s'", o.preview_dir);
-        if (system(cmd_mkdir) != 0) fprintf(stderr, "Warning: mkdir failed\n");
+        if (render_cli_mkdir_p(o.preview_dir) != 0) fprintf(stderr, "Warning: mkdir failed\n");
         for (int i = 0; i < SPK_SCENE_COUNT; i++) {
             float sec = sc.scenes[i].start + sc.scenes[i].dur * 0.55f;
             uint8_t *rgba = NULL;

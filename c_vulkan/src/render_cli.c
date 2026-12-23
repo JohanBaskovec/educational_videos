@@ -18,7 +18,7 @@ double render_cli_now_sec(void) {
     return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
 }
 
-static int mkdir_p(const char *path) {
+int render_cli_mkdir_p(const char *path) {
     if (!path || !*path) return -1;
     char tmp[512];
     size_t len = strlen(path);
@@ -49,6 +49,7 @@ void render_cli_parse_common(RenderCliOpts *o, int argc, char **argv) {
         else if (strcmp(argv[i], "--maxrate") == 0 && i + 1 < argc) o->maxrate_kbps = atoi(argv[++i]);
         else if (strcmp(argv[i], "--start-frame") == 0 && i + 1 < argc) o->start_frame = atoi(argv[++i]);
         else if (strcmp(argv[i], "--end-frame") == 0 && i + 1 < argc) o->end_frame = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--ffmpeg-threads") == 0 && i + 1 < argc) o->ffmpeg_threads = atoi(argv[++i]);
     }
 }
 
@@ -59,7 +60,7 @@ VkSampleCountFlagBits render_cli_msaa_flag(int msaa_num) {
 }
 
 int render_cli_run_keyframes(const RenderCliOpts *o, RenderFrameFn fn, void *userdata, double t_start) {
-    if (mkdir_p(o->preview_dir) != 0) {
+    if (render_cli_mkdir_p(o->preview_dir) != 0) {
         fprintf(stderr, "Warning: mkdir failed for %s\n", o->preview_dir);
     }
 
@@ -141,12 +142,19 @@ static pid_t spawn_ffmpeg_pipe(const RenderCliOpts *o, int *out_fd) {
     int pfd[2];
     if (pipe(pfd) != 0) return -1;
 
-    char size_arg[32], fps_arg[16], crf_arg[16], maxrate_arg[32], bufsize_arg[32];
+    int ff_threads = o->ffmpeg_threads;
+    if (ff_threads <= 0) {
+        const char *lp = getenv("LP_NUM_THREADS");
+        if (lp && atoi(lp) == 1) ff_threads = 2; // Avoid 24+ libx264 threads fighting in 4-chunk parallel mode
+    }
+
+    char size_arg[32], fps_arg[16], crf_arg[16], maxrate_arg[32], bufsize_arg[32], thr_arg[16];
     snprintf(size_arg, sizeof(size_arg), "%dx%d", o->width, o->height);
     snprintf(fps_arg, sizeof(fps_arg), "%d", o->fps);
     snprintf(crf_arg, sizeof(crf_arg), "%d", o->crf);
     snprintf(maxrate_arg, sizeof(maxrate_arg), "%dk", o->maxrate_kbps);
     snprintf(bufsize_arg, sizeof(bufsize_arg), "%dk", o->maxrate_kbps * 2);
+    snprintf(thr_arg, sizeof(thr_arg), "%d", ff_threads);
 
     pid_t pid = fork();
     if (pid < 0) {
@@ -159,7 +167,7 @@ static pid_t spawn_ffmpeg_pipe(const RenderCliOpts *o, int *out_fd) {
         close(pfd[0]);
         close(pfd[1]);
 
-        const char *argv[32];
+        const char *argv[36];
         int k = 0;
         argv[k++] = "ffmpeg";
         argv[k++] = "-y";
@@ -172,6 +180,9 @@ static pid_t spawn_ffmpeg_pipe(const RenderCliOpts *o, int *out_fd) {
         argv[k++] = "-c:v"; argv[k++] = "libx264";
         argv[k++] = "-preset"; argv[k++] = "medium";
         argv[k++] = "-crf"; argv[k++] = crf_arg;
+        if (ff_threads > 0) {
+            argv[k++] = "-threads"; argv[k++] = thr_arg;
+        }
         if (o->maxrate_kbps > 0) {
             argv[k++] = "-maxrate"; argv[k++] = maxrate_arg;
             argv[k++] = "-bufsize"; argv[k++] = bufsize_arg;

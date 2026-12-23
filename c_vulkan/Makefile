@@ -1,6 +1,6 @@
 CC := gcc
-CFLAGS := -std=c11 -O3 -Wall -Wextra -Wno-unused-parameter -pthread $(shell pkg-config --cflags pangocairo)
-LDFLAGS := -pthread -lvulkan $(shell pkg-config --libs pangocairo) -lm
+CFLAGS := -std=c11 -O3 -march=native -flto=auto -Wall -Wextra -Wno-unused-parameter -pthread $(shell pkg-config --cflags pangocairo)
+LDFLAGS := -flto=auto -pthread -lvulkan $(shell pkg-config --libs pangocairo) -lm
 
 BUILD_DIR := build
 SHADERS_SRC := shaders/pbr.vert shaders/pbr.frag shaders/glow.vert shaders/glow.frag

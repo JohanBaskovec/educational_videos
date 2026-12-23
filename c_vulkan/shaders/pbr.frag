@@ -48,12 +48,13 @@ vec3 fastLinearToSrgb(vec3 x) {
 vec3 sampleStudioEnv(vec3 R, float roughness, float envAtten) {
     vec3 col = mix(vec3(0.025, 0.042, 0.088), vec3(0.075, 0.135, 0.235), clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
     float sharp = mix(36.0, 2.5, roughness);
+    // Since d^sharp <= exp(-(1-d)*sharp), skip pow() whenever (1-d)*sharp > 6.5 (contribution < 0.0015, invisible in 8-bit)
     float d0 = dot(R, ENV_L0);
-    if (d0 > 0.0) col += vec3(1.05, 1.14, 1.28) * (pow(d0, sharp) * (1.15 * envAtten));
+    if (d0 > 0.0 && (1.0 - d0) * sharp < 6.5) col += vec3(1.05, 1.14, 1.28) * (pow(d0, sharp) * (1.15 * envAtten));
     float d1 = dot(R, ENV_L1);
-    if (d1 > 0.0) col += vec3(0.20, 0.76, 1.05) * (pow(d1, sharp) * (1.05 * envAtten));
+    if (d1 > 0.0 && (1.0 - d1) * sharp < 6.5) col += vec3(0.20, 0.76, 1.05) * (pow(d1, sharp) * (1.05 * envAtten));
     float d2 = dot(R, ENV_L2);
-    if (d2 > 0.0) col += vec3(1.10, 0.84, 0.58) * (pow(d2, sharp) * (0.95 * envAtten));
+    if (d2 > 0.0 && (1.0 - d2) * sharp < 6.5) col += vec3(1.10, 0.84, 0.58) * (pow(d2, sharp) * (0.95 * envAtten));
     return col;
 }
 
@@ -131,21 +132,36 @@ void main() {
     if (pc.matParams.w > 0.5) {
         if (pc.matParams.z < -2.5) {
             // Soft Gaussian contact shadow on studio floor: emissive.xyz = center, emissive.a = radius
-            float rad = length(inWorldPos.xz - pc.emissive.xz) / max(pc.emissive.a, 0.05);
-            float sh = exp(-rad * rad * 3.2) * (1.0 - smoothstep(0.75, 1.0, rad));
+            vec2 dp = inWorldPos.xz - pc.emissive.xz;
+            float invR = 1.0 / max(pc.emissive.a, 0.05);
+            float rad2 = dot(dp, dp) * (invR * invR);
+            if (rad2 >= 1.0) discard;
+            float rad = sqrt(rad2);
+            float sh = exp(-rad2 * 3.2) * (1.0 - smoothstep(0.75, 1.0, rad));
             outColor = vec4(pc.baseColor.rgb, pc.baseColor.a * sh);
             return;
         }
-        vec3 c = acesToneMap(pc.baseColor.rgb * 1.15);
-        vec3 srgb = fastLinearToSrgb(c);
         float a = pc.baseColor.a;
         if (isFloorFade) {
-            float rad = length(inWorldPos.xz);
-            float fade = 1.0 - smoothstep(3.8, 7.8, rad);
-            a *= fade;
+            float rad2 = dot(inWorldPos.xz, inWorldPos.xz);
+            if (rad2 >= 60.84) discard; // 7.8 * 7.8 -> alpha == 0
+            a *= 1.0 - smoothstep(3.8, 7.8, sqrt(rad2));
         }
+        vec3 c = acesToneMap(pc.baseColor.rgb * 1.15);
+        vec3 srgb = fastLinearToSrgb(c);
         outColor = vec4(srgb, a);
         return;
+    }
+
+    // Early-out for outer studio cyclorama floor pixels completely faded into BG_SRGB (rad >= 8.8)
+    float floorRad = 0.0;
+    if (isFloorFade) {
+        float rad2 = dot(inWorldPos.xz, inWorldPos.xz);
+        if (rad2 >= 77.44) {
+            outColor = vec4(BG_SRGB, pc.baseColor.a);
+            return;
+        }
+        floorRad = sqrt(rad2);
     }
 
     vec3 N = normalize(inWorldNormal);
@@ -171,7 +187,8 @@ void main() {
         vec3 baseCloud = mix(bellyCol, crownCol, puffLit);
 
         // Crisp silver-blue moonlit rim translucency on upper puffs
-        float rim = pow(clamp(1.0 - NdotV, 0.0, 1.0), 2.6) * (0.25 + 0.75 * heightGrad);
+        float omv = clamp(1.0 - NdotV, 0.0, 1.0);
+        float rim = (omv * omv * sqrt(omv)) * (0.25 + 0.75 * heightGrad);
         vec3 color = baseCloud * (0.28 + 0.85 * wrapTop) + vec3(0.46, 0.66, 0.96) * rim * 0.52;
 
         // Localized electric under-scattering concentrated near the center strike exit (0, 1.22, 0.1)!
@@ -217,15 +234,17 @@ void main() {
 
     vec3 R = reflect(-V, N);
     vec3 envSpec = sampleStudioEnv(R, roughness, envAtten);
-    vec3 F_env = F0 + (max(vec3(1.0 - roughness), F0) - F0) * fastPow5(clamp(1.0 - NdotV, 0.0, 1.0));
+    float oneMinusNdotV = clamp(1.0 - NdotV, 0.0, 1.0);
+    vec3 F_env = F0 + (max(vec3(1.0 - roughness), F0) - F0) * fastPow5(oneMinusNdotV);
     vec3 hemiDiff = mix(vec3(0.025, 0.038, 0.082), vec3(0.19, 0.29, 0.48), N.y * 0.5 + 0.5);
     float envScale = mix(0.62, 1.28, metallic) * mix(1.0, 0.25, smoothstep(0.60, 0.96, roughness));
     vec3 ambient = (1.0 - metallic) * albedo * hemiDiff * 0.68 + envSpec * F_env * envScale;
 
-    // Subtle cool studio rim light so dark objects separate cleanly from the backdrop
+    // Subtle cool studio rim light (t^3.4 approximated by t^3 * (0.55 + 0.45*t), max err 0.0028, zero pow!)
     vec3 rimCol = vec3(0.0);
     if (!isFloorFade) {
-        float rim = pow(clamp(1.0 - NdotV, 0.0, 1.0), 3.4) * (1.0 - 0.55 * roughness);
+        float t3 = oneMinusNdotV * oneMinusNdotV * oneMinusNdotV;
+        float rim = t3 * (0.55 + 0.45 * oneMinusNdotV) * (1.0 - 0.55 * roughness);
         rimCol = vec3(0.14, 0.36, 0.62) * (rim * 0.38);
     }
 
@@ -233,7 +252,8 @@ void main() {
 
     float alpha = pc.baseColor.a;
     if (pc.matParams.z > 0.5) {
-        float fresnel = pow(clamp(1.0 - NdotV, 0.0, 1.0), 2.5);
+        // Exact t^2.5 == t*t*sqrt(t) without pow()
+        float fresnel = oneMinusNdotV * oneMinusNdotV * sqrt(oneMinusNdotV);
         color += envSpec * (0.45 + 1.35 * fresnel);
         alpha = clamp(alpha + fresnel * 0.55, 0.0, 0.90);
     }
@@ -241,10 +261,9 @@ void main() {
     color = acesToneMap(color * 1.12);
     vec3 srgb = fastLinearToSrgb(color);
 
-    // Seamless infinite cyclorama studio floor fade (eliminates the sharp horizon rectangle!)
+    // Seamless infinite cyclorama studio floor fade (reuses floorRad from early-out!)
     if (isFloorFade) {
-        float rad = length(inWorldPos.xz);
-        float fog = smoothstep(4.2, 8.8, rad);
+        float fog = smoothstep(4.2, 8.8, floorRad);
         srgb = mix(srgb, BG_SRGB, fog);
     }
 

@@ -121,7 +121,7 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
             hud_update_progress_bar_only(cr, W, 180.0, 155.0, 5.0, st->progress);
             hud->cached_prog_px = prog_px;
         }
-        hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);
+        hud_composite_argb32_over_rgba8_spans(hud->surface, vk_rgba, hud->width, hud->height, &hud->spans);
         return;
     }
 
@@ -607,7 +607,8 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
     hud->cached_hash = h;
     hud->cached_prog_px = prog_px;
     hud->has_cache = 1;
+    hud_build_active_spans(hud->surface, hud->width, hud->height, &hud->spans);
 
-    // Fast 64-bit word-skipping premultiplied BGRA -> straight RGBA over Vulkan frame
-    hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);
+    // Fast span-accelerated 64-bit word-skipping premultiplied BGRA -> straight RGBA over Vulkan frame
+    hud_composite_argb32_over_rgba8_spans(hud->surface, vk_rgba, hud->width, hud->height, &hud->spans);
 }

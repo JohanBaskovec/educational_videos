@@ -18,11 +18,13 @@ typedef struct {
     int maxrate_kbps;
     int start_frame;
     int end_frame;
+    int ffmpeg_threads; // 0 = auto (defaults to 2 when LP_NUM_THREADS=1 to avoid multi-chunk contention)
 } RenderCliOpts;
 
 typedef void (*RenderFrameFn)(void *userdata, float sec, uint8_t **out_rgba);
 
 double render_cli_now_sec(void);
+int render_cli_mkdir_p(const char *path);
 void render_cli_parse_common(RenderCliOpts *o, int argc, char **argv);
 VkSampleCountFlagBits render_cli_msaa_flag(int msaa_num);
 

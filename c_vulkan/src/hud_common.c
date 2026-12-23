@@ -310,25 +310,80 @@ static inline void blend_pixel_bgra_over_rgba(const uint8_t *s, uint8_t *d) {
     d[3] = 255;
 }
 
+void hud_build_active_spans(cairo_surface_t *surface, int width, int height, HudActiveSpans *sp) {
+    cairo_surface_flush(surface);
+    const uint8_t *src = cairo_image_surface_get_data(surface);
+    int stride = cairo_image_surface_get_stride(surface);
+    int h = height < HUD_MAX_HEIGHT ? height : HUD_MAX_HEIGHT;
+    sp->height = h;
+
+    for (int y = 0; y < h; y++) {
+        const uint8_t *srow = src + (size_t)y * (size_t)stride;
+        int x0 = 0;
+        while (x0 + 1 < width) {
+            uint64_t pair;
+            memcpy(&pair, srow + (size_t)x0 * 4, sizeof(pair));
+            if (pair != 0) break;
+            x0 += 2;
+        }
+        if (x0 >= width || (x0 + 1 == width && srow[(size_t)x0 * 4 + 3] == 0)) {
+            sp->x0[y] = 0;
+            sp->x1[y] = 0;
+            continue;
+        }
+        int x1 = width;
+        while (x1 - 2 >= x0) {
+            uint64_t pair;
+            memcpy(&pair, srow + (size_t)(x1 - 2) * 4, sizeof(pair));
+            if (pair != 0) break;
+            x1 -= 2;
+        }
+        sp->x0[y] = (uint16_t)x0;
+        sp->x1[y] = (uint16_t)x1;
+    }
+}
+
+static inline void composite_row_span(const uint8_t *srow, uint8_t *drow, int x0, int x1) {
+    int x = x0;
+    for (; x + 1 < x1; x += 2) {
+        uint64_t pair;
+        memcpy(&pair, srow + (size_t)x * 4, sizeof(pair));
+        if (pair == 0) continue;
+        blend_pixel_bgra_over_rgba(srow + (size_t)x * 4,       drow + (size_t)x * 4);
+        blend_pixel_bgra_over_rgba(srow + (size_t)(x + 1) * 4, drow + (size_t)(x + 1) * 4);
+    }
+    if (x < x1) {
+        blend_pixel_bgra_over_rgba(srow + (size_t)x * 4, drow + (size_t)x * 4);
+    }
+}
+
 void hud_composite_argb32_over_rgba8(cairo_surface_t *surface, uint8_t *vk_rgba, int width, int height) {
     cairo_surface_flush(surface);
     const uint8_t *src = cairo_image_surface_get_data(surface);
     int stride = cairo_image_surface_get_stride(surface);
 
     for (int y = 0; y < height; y++) {
-        const uint8_t *srow = src + (size_t)y * (size_t)stride;
-        uint8_t *drow = vk_rgba + (size_t)y * (size_t)width * 4;
-        int x = 0;
-        // Fast 64-bit skip: skip 2 completely transparent pixels (all-zero premultiplied ARGB32) in 1 test!
-        for (; x + 1 < width; x += 2) {
-            uint64_t pair;
-            memcpy(&pair, srow + (size_t)x * 4, sizeof(pair));
-            if (pair == 0) continue;
-            blend_pixel_bgra_over_rgba(srow + (size_t)x * 4,     drow + (size_t)x * 4);
-            blend_pixel_bgra_over_rgba(srow + (size_t)(x + 1)*4, drow + (size_t)(x + 1)*4);
-        }
-        if (x < width) {
-            blend_pixel_bgra_over_rgba(srow + (size_t)x * 4, drow + (size_t)x * 4);
-        }
+        composite_row_span(src + (size_t)y * (size_t)stride,
+                           vk_rgba + (size_t)y * (size_t)width * 4,
+                           0, width);
+    }
+}
+
+void hud_composite_argb32_over_rgba8_spans(cairo_surface_t *surface, uint8_t *vk_rgba,
+                                           int width, int height, const HudActiveSpans *sp) {
+    if (!sp || sp->height < height) {
+        hud_composite_argb32_over_rgba8(surface, vk_rgba, width, height);
+        return;
+    }
+    cairo_surface_flush(surface);
+    const uint8_t *src = cairo_image_surface_get_data(surface);
+    int stride = cairo_image_surface_get_stride(surface);
+
+    for (int y = 0; y < height; y++) {
+        int x0 = sp->x0[y], x1 = sp->x1[y];
+        if (x0 >= x1) continue;
+        composite_row_span(src + (size_t)y * (size_t)stride,
+                           vk_rgba + (size_t)y * (size_t)width * 4,
+                           x0, x1);
     }
 }

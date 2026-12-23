@@ -63,7 +63,19 @@ static inline uint64_t hud_hash_str(uint64_t h, const char *s) {
     return h;
 }
 
+// Per-row active non-transparent horizontal span cache for fast HUD compositing
+#define HUD_MAX_HEIGHT 2160
+typedef struct {
+    int height;
+    uint16_t x0[HUD_MAX_HEIGHT];
+    uint16_t x1[HUD_MAX_HEIGHT];
+} HudActiveSpans;
+
+void hud_build_active_spans(cairo_surface_t *surface, int width, int height, HudActiveSpans *sp);
+
 // Fast 64-bit word-skipping Cairo premultiplied ARGB32 (BGRA) OVER Vulkan RGBA8 compositing
 void hud_composite_argb32_over_rgba8(cairo_surface_t *surface, uint8_t *vk_rgba, int width, int height);
+void hud_composite_argb32_over_rgba8_spans(cairo_surface_t *surface, uint8_t *vk_rgba,
+                                           int width, int height, const HudActiveSpans *sp);
 
 #endif // HUD_COMMON_H
