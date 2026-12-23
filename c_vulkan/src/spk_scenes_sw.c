@@ -8,14 +8,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static float in_span_frac(SpkTimeSpan sp, float sec, int *active) {
-    if (sp.dur > 0.05f && sec >= sp.start && sec <= sp.end) {
-        if (active) *active = 1;
-        return clampf((sec - sp.start) / sp.dur, 0.0f, 1.0f);
-    }
-    if (active) *active = 0;
-    return 0.0f;
-}
+#define in_span_frac spk_in_span_frac
 
 static int parse_scenes_json(SpkScene *s, const char *path) {
     FILE *f = fopen(path, "rb");
@@ -130,6 +123,33 @@ int spk_scene_init(SpkScene *s, VkEngine *vk, const char *scenes_json_path, cons
     s->elec_ferrite   = bmesh_find(&s->elec, "pcb_ferrite_core");
     s->elec_conns     = bmesh_find(&s->elec, "pcb_connectors");
     s->elec_smd       = bmesh_find(&s->elec, "pcb_smd_array");
+    s->elec_head      = bmesh_find(&s->elec, "spatial_head");
+    s->elec_ears      = bmesh_find(&s->elec, "spatial_ears");
+
+    // Cache headphones_pack sub-mesh indices (zero per-frame string lookups!)
+    s->hp_iem_shell      = bmesh_find(&s->hp, "iem_shell_cut");
+    s->hp_iem_tip        = bmesh_find(&s->hp, "iem_tip_cut");
+    s->hp_ear_drum       = bmesh_find(&s->hp, "ear_drum");
+    s->hp_ear_canal      = bmesh_find(&s->hp, "ear_canal_cut");
+    s->hp_planar_frame   = bmesh_find(&s->hp, "planar_frame");
+    s->hp_planar_mag_f   = bmesh_find(&s->hp, "planar_magnets_front");
+    s->hp_planar_mag_b   = bmesh_find(&s->hp, "planar_magnets_back");
+    s->hp_planar_trace   = bmesh_find(&s->hp, "planar_trace");
+    s->hp_planar_film    = bmesh_find(&s->hp, "planar_diaphragm");
+    s->hp_ba_shell       = bmesh_find(&s->hp, "ba_shell");
+    s->hp_ba_mags        = bmesh_find(&s->hp, "ba_magnets");
+    s->hp_ba_coil        = bmesh_find(&s->hp, "ba_coil");
+    s->hp_ba_arm         = bmesh_find(&s->hp, "ba_armature");
+    s->hp_ba_mem         = bmesh_find(&s->hp, "ba_diaphragm");
+    s->hp_earpad_cut     = bmesh_find(&s->hp, "hp_earpad_cut");
+    s->hp_cup_closed_cut = bmesh_find(&s->hp, "hp_cup_closed_cut");
+    s->hp_cup_open_cut   = bmesh_find(&s->hp, "hp_cup_open_cut");
+    s->hp_open_grille_cut= bmesh_find(&s->hp, "hp_open_grille_cut");
+    s->hp_baffle_cut     = bmesh_find(&s->hp, "hp_baffle_cut");
+    s->hp_anc_dsp        = bmesh_find(&s->hp, "hp_anc_dsp");
+    s->hp_bt_batt        = bmesh_find(&s->hp, "hp_bt_battery");
+    s->hp_mic_ext        = bmesh_find(&s->hp, "hp_mic_ext");
+    s->hp_mic_int        = bmesh_find(&s->hp, "hp_mic_int");
 
     // Cache context_pack sub-mesh indices
     s->ctx_hp_band     = bmesh_find(&s->ctx, "full_hp_headband");
@@ -657,9 +677,9 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             // Translucent ear canal + pulsing eardrum on the right at x = +4.4!
             Mat4 ear_xf = mat4_mul(mat4_translate(v3(3.6f, 0.0f, 0.0f)),
                                    mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.88f, 0.88f, 0.88f))));
-            bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_drum"),
+            bmesh_draw_part(vk, &s->hp, s->hp_ear_drum,
                             mat4_mul(ear_xf, mat4_translate(v3(0, 0.08f * sinf(sec * 6.0f), 0))), 1.0f);
-            bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_canal_cut"), ear_xf, 1.0f);
+            bmesh_draw_part(vk, &s->hp, s->hp_ear_canal, ear_xf, 1.0f);
 
             // Blazing golden pulse racing along the whole journey!
             float u = clampf((lt - 31.2f) / fmaxf(dur - 31.2f, 1.0f), 0.0f, 1.0f);

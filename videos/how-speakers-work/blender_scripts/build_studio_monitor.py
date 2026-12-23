@@ -28,10 +28,13 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_export_utils import (
+    append_box,
+    append_cyl,
     assign_mat,
     clear_scene,
     create_lathe_object,
     export_bmesh,
+    finalize_bm,
     make_mat,
     set_smooth_weighted,
 )
@@ -39,40 +42,6 @@ from blender_export_utils import (
 BASE_DIR = Path("/home/antigravity/JohanBaskovec/educational_videos/videos/how-speakers-work")
 BLEND_OUT = BASE_DIR / "blender_models" / "studio_monitor.blend"
 BMESH_OUT = BASE_DIR / "assets" / "studio_monitor.bmesh"
-
-
-def append_box(bm, sx, sy, sz, cx, cy, cz, bw=0.025, segs=3, rot_euler=None):
-    sub = bmesh.new()
-    bmesh.ops.create_cube(sub, size=1.0)
-    bmesh.ops.scale(sub, vec=Vector((sx, sy, sz)), verts=sub.verts)
-    if bw > 0:
-        bmesh.ops.bevel(sub, geom=sub.edges[:], offset=bw, segments=segs, affect='EDGES', clamp_overlap=True)
-    if rot_euler:
-        bmesh.ops.rotate(sub, cent=(0, 0, 0), matrix=Euler(rot_euler, 'XYZ').to_matrix(), verts=sub.verts)
-    bmesh.ops.translate(sub, vec=Vector((cx, cy, cz)), verts=sub.verts)
-    me = bpy.data.meshes.new("_tmp")
-    sub.to_mesh(me); sub.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
-
-
-def append_cyl(bm, r1, r2, depth, cx, cy, cz, segs=20, rot_euler=None):
-    sub = bmesh.new()
-    bmesh.ops.create_cone(sub, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=depth)
-    if rot_euler:
-        bmesh.ops.rotate(sub, cent=(0, 0, 0), matrix=Euler(rot_euler, 'XYZ').to_matrix(), verts=sub.verts)
-    bmesh.ops.translate(sub, vec=Vector((cx, cy, cz)), verts=sub.verts)
-    me = bpy.data.meshes.new("_tmpc")
-    sub.to_mesh(me); sub.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
-
-
-def finalize_bm(name, bm, mat, auto_angle=38.0):
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh); bm.free()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    assign_mat(obj, mat)
-    set_smooth_weighted(obj, auto_angle)
-    return obj
 
 
 def build_cabinet_shell(name, mat, cutaway=False):

@@ -529,33 +529,69 @@ int vk_engine_init(VkEngine *vk, uint32_t width, uint32_t height, VkSampleCountF
     return 0;
 }
 
-int vk_engine_upload_mesh(VkEngine *vk, const MeshData *mesh) {
-    if (vk->mesh_count >= MAX_GPU_MESHES) return -1;
-    int id = vk->mesh_count++;
-    GpuMesh *gm = &vk->meshes[id];
-    gm->index_count = mesh->index_count;
+static int vk_engine_alloc_slab(VkEngine *vk, uint32_t min_verts, uint32_t min_indices) {
+    if (vk->slab_count >= MAX_GPU_SLABS) return -1;
+    int sid = vk->slab_count;
+    GpuSlab *sl = &vk->slabs[sid];
+    memset(sl, 0, sizeof(*sl));
 
-    VkDeviceSize vsize = (VkDeviceSize)mesh->vert_count * sizeof(Vertex);
-    VkDeviceSize isize = (VkDeviceSize)mesh->index_count * sizeof(uint32_t);
+    // Default 512k verts (~12 MB) + 1.5M indices (~6 MB), grown if a single mesh is even larger
+    uint32_t vcap = min_verts > 524288u ? min_verts : 524288u;
+    uint32_t icap = min_indices > 1572864u ? min_indices : 1572864u;
     VkMemoryPropertyFlags host_props = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
-    if (create_buffer(vk, vsize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, host_props, &gm->vbuf, &gm->vmem) != 0) return -1;
-    void *ptr = NULL;
-    vkMapMemory(vk->device, gm->vmem, 0, vsize, 0, &ptr);
-    memcpy(ptr, mesh->verts, vsize);
-    vkUnmapMemory(vk->device, gm->vmem);
+    if (create_buffer(vk, (VkDeviceSize)vcap * sizeof(Vertex), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                      host_props, &sl->vbuf, &sl->vmem) != 0) return -1;
+    if (create_buffer(vk, (VkDeviceSize)icap * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+                      host_props, &sl->ibuf, &sl->imem) != 0) return -1;
 
-    if (create_buffer(vk, isize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, host_props, &gm->ibuf, &gm->imem) != 0) return -1;
-    vkMapMemory(vk->device, gm->imem, 0, isize, 0, &ptr);
-    memcpy(ptr, mesh->indices, isize);
-    vkUnmapMemory(vk->device, gm->imem);
+    void *vp = NULL, *ip = NULL;
+    VK_CHECK(vkMapMemory(vk->device, sl->vmem, 0, (VkDeviceSize)vcap * sizeof(Vertex), 0, &vp));
+    VK_CHECK(vkMapMemory(vk->device, sl->imem, 0, (VkDeviceSize)icap * sizeof(uint32_t), 0, &ip));
+    sl->vptr = (Vertex *)vp;
+    sl->iptr = (uint32_t *)ip;
+    sl->vcap = vcap;
+    sl->icap = icap;
+    vk->slab_count++;
+    return sid;
+}
 
+int vk_engine_upload_mesh(VkEngine *vk, const MeshData *mesh) {
+    if (vk->mesh_count >= MAX_GPU_MESHES) return -1;
+
+    int sid = -1;
+    for (int i = 0; i < vk->slab_count; i++) {
+        GpuSlab *sl = &vk->slabs[i];
+        if (sl->vused + mesh->vert_count <= sl->vcap &&
+            sl->iused + mesh->index_count <= sl->icap) {
+            sid = i;
+            break;
+        }
+    }
+    if (sid < 0) {
+        sid = vk_engine_alloc_slab(vk, mesh->vert_count, mesh->index_count);
+        if (sid < 0) return -1;
+    }
+
+    GpuSlab *sl = &vk->slabs[sid];
+    int id = vk->mesh_count++;
+    GpuMesh *gm = &vk->meshes[id];
+    gm->slab_id = sid;
+    gm->vertex_offset = (int32_t)sl->vused;
+    gm->first_index = sl->iused;
+    gm->index_count = mesh->index_count;
+
+    memcpy(sl->vptr + sl->vused, mesh->verts, (size_t)mesh->vert_count * sizeof(Vertex));
+    memcpy(sl->iptr + sl->iused, mesh->indices, (size_t)mesh->index_count * sizeof(uint32_t));
+    sl->vused += mesh->vert_count;
+    sl->iused += mesh->index_count;
     return id;
 }
 
 void vk_engine_begin_frame(VkEngine *vk, const FrameUBO *ubo) {
     memcpy(vk->ubo_ptr, ubo, sizeof(FrameUBO));
     vk->active_pipe = 0;
+    vk->active_slab = -1;
 
     vkResetCommandBuffer(vk->cmd, 0);
     VkCommandBufferBeginInfo bi = {
@@ -587,11 +623,15 @@ void vk_engine_draw_mesh(VkEngine *vk, int mesh_id, const PbrPush *push, int tra
         vk->active_pipe = want;
     }
     GpuMesh *gm = &vk->meshes[mesh_id];
-    VkDeviceSize off = 0;
-    vkCmdBindVertexBuffers(vk->cmd, 0, 1, &gm->vbuf, &off);
-    vkCmdBindIndexBuffer(vk->cmd, gm->ibuf, 0, VK_INDEX_TYPE_UINT32);
+    if (vk->active_slab != gm->slab_id) {
+        GpuSlab *sl = &vk->slabs[gm->slab_id];
+        VkDeviceSize off = 0;
+        vkCmdBindVertexBuffers(vk->cmd, 0, 1, &sl->vbuf, &off);
+        vkCmdBindIndexBuffer(vk->cmd, sl->ibuf, 0, VK_INDEX_TYPE_UINT32);
+        vk->active_slab = gm->slab_id;
+    }
     vkCmdPushConstants(vk->cmd, vk->pbr_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PbrPush), push);
-    vkCmdDrawIndexed(vk->cmd, gm->index_count, 1, 0, 0, 0);
+    vkCmdDrawIndexed(vk->cmd, gm->index_count, 1, gm->first_index, gm->vertex_offset, 0);
 }
 
 void vk_engine_draw_glow(VkEngine *vk, const GlowPush *push) {
@@ -633,11 +673,14 @@ void vk_engine_destroy(VkEngine *vk) {
     if (!vk->device) return;
     vkDeviceWaitIdle(vk->device);
 
-    for (int i = 0; i < vk->mesh_count; i++) {
-        vkDestroyBuffer(vk->device, vk->meshes[i].vbuf, NULL);
-        vkFreeMemory(vk->device, vk->meshes[i].vmem, NULL);
-        vkDestroyBuffer(vk->device, vk->meshes[i].ibuf, NULL);
-        vkFreeMemory(vk->device, vk->meshes[i].imem, NULL);
+    for (int i = 0; i < vk->slab_count; i++) {
+        GpuSlab *sl = &vk->slabs[i];
+        vkUnmapMemory(vk->device, sl->vmem);
+        vkDestroyBuffer(vk->device, sl->vbuf, NULL);
+        vkFreeMemory(vk->device, sl->vmem, NULL);
+        vkUnmapMemory(vk->device, sl->imem);
+        vkDestroyBuffer(vk->device, sl->ibuf, NULL);
+        vkFreeMemory(vk->device, sl->imem, NULL);
     }
 
     vkDestroyPipeline(vk->device, vk->pipe_opaque, NULL);

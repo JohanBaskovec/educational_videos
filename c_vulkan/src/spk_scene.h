@@ -24,13 +24,22 @@ typedef struct {
     float dur;
 } SpkTimeSpan;
 
+static inline float spk_in_span_frac(SpkTimeSpan sp, float sec, int *active) {
+    if (sp.dur > 0.05f && sec >= sp.start && sec <= sp.end) {
+        if (active) *active = 1;
+        return clampf((sec - sp.start) / sp.dur, 0.0f, 1.0f);
+    }
+    if (active) *active = 0;
+    return 0.0f;
+}
+
 typedef struct {
     // 5 real Blender 4.0 .bmesh packs
-    BmeshModel drv;   // speaker_driver.bmesh (22 parts)
-    BmeshModel mon;   // studio_monitor.bmesh (12 parts)
-    BmeshModel hp;    // headphones_pack.bmesh (25 parts)
-    BmeshModel elec;  // electronics_pack.bmesh (16 parts)
-    BmeshModel ctx;   // context_pack.bmesh (full headphones, laptop, smartphone, car wheel)
+    BmeshModel drv;   // speaker_driver.bmesh
+    BmeshModel mon;   // studio_monitor.bmesh
+    BmeshModel hp;    // headphones_pack.bmesh
+    BmeshModel elec;  // electronics_pack.bmesh
+    BmeshModel ctx;   // context_pack.bmesh
 
     // Cached part indices in speaker_driver.bmesh
     int drv_basket, drv_basket_cut;
@@ -47,9 +56,17 @@ typedef struct {
     int drv_term, drv_term_cut;
     int drv_tinsel, drv_tinsel_cut;
 
-    // Cached extra part indices in studio_monitor.bmesh & electronics_pack.bmesh
+    // Cached part indices in studio_monitor.bmesh & electronics_pack.bmesh
     int mon_hw;
     int elec_ferrite, elec_conns, elec_smd;
+    int elec_head, elec_ears;
+
+    // Cached part indices in headphones_pack.bmesh (zero per-frame string lookups!)
+    int hp_iem_shell, hp_iem_tip, hp_ear_drum, hp_ear_canal;
+    int hp_planar_frame, hp_planar_mag_f, hp_planar_mag_b, hp_planar_trace, hp_planar_film;
+    int hp_ba_shell, hp_ba_mags, hp_ba_coil, hp_ba_arm, hp_ba_mem;
+    int hp_earpad_cut, hp_cup_closed_cut, hp_cup_open_cut, hp_open_grille_cut, hp_baffle_cut;
+    int hp_anc_dsp, hp_bt_batt, hp_mic_ext, hp_mic_int;
 
     // Cached part indices in context_pack.bmesh
     int ctx_hp_band, ctx_hp_cushion, ctx_hp_yokes;

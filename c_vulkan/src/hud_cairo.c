@@ -1,4 +1,5 @@
 #include "hud_cairo.h"
+#include "hud_common.h"
 #include "math3d.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,17 +10,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static void rounded_rect_path(cairo_t *cr, double x, double y, double w, double h, double r) {
-    double d = M_PI / 180.0;
-    if (r > h * 0.5) r = h * 0.5;
-    if (r > w * 0.5) r = w * 0.5;
-    cairo_new_sub_path(cr);
-    cairo_arc(cr, x + w - r, y + r,     r, -90 * d,   0 * d);
-    cairo_arc(cr, x + w - r, y + h - r, r,   0 * d,  90 * d);
-    cairo_arc(cr, x + r,     y + h - r, r,  90 * d, 180 * d);
-    cairo_arc(cr, x + r,     y + r,     r, 180 * d, 270 * d);
-    cairo_close_path(cr);
-}
+#define rounded_rect_path hud_rounded_rect
 
 static void theme_rgb(CalloutTheme th, double *r, double *g, double *b) {
     switch (th) {
@@ -515,34 +506,7 @@ void hud_render_and_composite(HudCairo *hud, uint8_t *vk_rgba, const HudState *s
         g_object_unref(sl);
     }
 
-    cairo_surface_flush(hud->surface);
-
-    // Fast premultiplied BGRA (Cairo) OVER RGBA8 (Vulkan staging buffer)
-    const uint8_t *src = cairo_image_surface_get_data(hud->surface);
-    size_t pixel_count = (size_t)W * (size_t)H;
-    for (size_t i = 0; i < pixel_count; i++) {
-        size_t idx = i * 4;
-        uint32_t sa = src[idx + 3];
-        if (sa == 0) continue;
-        if (sa == 255) {
-            vk_rgba[idx + 0] = src[idx + 2];
-            vk_rgba[idx + 1] = src[idx + 1];
-            vk_rgba[idx + 2] = src[idx + 0];
-            vk_rgba[idx + 3] = 255;
-        } else {
-            uint32_t inv_a = 255 - sa;
-            uint32_t dr = vk_rgba[idx + 0];
-            uint32_t dg = vk_rgba[idx + 1];
-            uint32_t db = vk_rgba[idx + 2];
-            uint32_t or_ = src[idx + 2] + ((dr * inv_a + 127) >> 8);
-            uint32_t og_ = src[idx + 1] + ((dg * inv_a + 127) >> 8);
-            uint32_t ob_ = src[idx + 0] + ((db * inv_a + 127) >> 8);
-            vk_rgba[idx + 0] = (uint8_t)(or_ > 255 ? 255 : or_);
-            vk_rgba[idx + 1] = (uint8_t)(og_ > 255 ? 255 : og_);
-            vk_rgba[idx + 2] = (uint8_t)(ob_ > 255 ? 255 : ob_);
-            vk_rgba[idx + 3] = 255;
-        }
-    }
+    hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);
 }
 
 int save_rgba_png(const char *path, const uint8_t *rgba, int width, int height) {

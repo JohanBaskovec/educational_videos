@@ -1,4 +1,5 @@
 #include "spk_hud.h"
+#include "hud_common.h"
 #include "math3d.h"
 #include <pango/pangocairo.h>
 #include <math.h>
@@ -10,61 +11,20 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static void rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
-    if (r > w * 0.5) r = w * 0.5;
-    if (r > h * 0.5) r = h * 0.5;
-    cairo_new_sub_path(cr);
-    cairo_arc(cr, x + w - r, y + r, r, -M_PI * 0.5, 0.0);
-    cairo_arc(cr, x + w - r, y + h - r, r, 0.0, M_PI * 0.5);
-    cairo_arc(cr, x + r, y + h - r, r, M_PI * 0.5, M_PI);
-    cairo_arc(cr, x + r, y + r, r, M_PI, M_PI * 1.5);
-    cairo_close_path(cr);
-}
-
-static void theme_rgb(CalloutTheme th, double *r, double *g, double *b) {
-    switch (th) {
-        case THEME_GOLD:  *r = 0.984; *g = 0.749; *b = 0.141; break;
-        case THEME_CORAL: *r = 0.984; *g = 0.443; *b = 0.522; break;
-        case THEME_GREEN: *r = 0.290; *g = 0.871; *b = 0.502; break;
-        case THEME_CYAN:
-        default:          *r = 0.220; *g = 0.741; *b = 0.973; break;
-    }
-}
-
-static void draw_text_aligned(cairo_t *cr, const char *font_str, const char *text,
-                              double x, double y, PangoAlignment align, double max_w,
-                              double r, double g, double b, double a, int is_markup) {
-    PangoLayout *lay = pango_cairo_create_layout(cr);
-    PangoFontDescription *desc = pango_font_description_from_string(font_str);
-    pango_layout_set_font_description(lay, desc);
-    pango_layout_set_alignment(lay, align);
-    if (max_w > 0) pango_layout_set_width(lay, (int)(max_w * PANGO_SCALE));
-    if (is_markup) pango_layout_set_markup(lay, text, -1);
-    else pango_layout_set_text(lay, text, -1);
-    int tw, th;
-    pango_layout_get_pixel_size(lay, &tw, &th);
-    double dx = x;
-    if (align == PANGO_ALIGN_CENTER && max_w <= 0) dx = x - tw * 0.5;
-    else if (align == PANGO_ALIGN_RIGHT && max_w <= 0) dx = x - tw;
-    cairo_move_to(cr, dx, y);
-    cairo_set_source_rgba(cr, r, g, b, a);
-    pango_cairo_show_layout(cr, lay);
-    pango_font_description_free(desc);
-    g_object_unref(lay);
-}
+#define rounded_rect      hud_rounded_rect
+#define theme_rgb         hud_theme_rgb
+#define draw_text_aligned hud_draw_text_aligned
 
 void spk_hud_init(SpkHudCairo *hud, int width, int height) {
     hud->width = width;
     hud->height = height;
     hud->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
     hud->cr = cairo_create(hud->surface);
-    hud->rgba_buf = (uint8_t *)malloc((size_t)width * (size_t)height * 4);
 }
 
 void spk_hud_destroy(SpkHudCairo *hud) {
     if (hud->cr) cairo_destroy(hud->cr);
     if (hud->surface) cairo_surface_destroy(hud->surface);
-    free(hud->rgba_buf);
     memset(hud, 0, sizeof(*hud));
 }
 
@@ -493,38 +453,8 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
     cairo_paint(cr);
     cairo_restore(cr);
 
-    // 1. Subtle cinematic top & bottom readability scrims
-    cairo_pattern_t *top_g = cairo_pattern_create_linear(0, 0, 0, 175.0);
-    cairo_pattern_add_color_stop_rgba(top_g, 0.0, 0.010, 0.020, 0.048, 0.78);
-    cairo_pattern_add_color_stop_rgba(top_g, 1.0, 0.010, 0.020, 0.048, 0.0);
-    cairo_set_source(cr, top_g);
-    cairo_rectangle(cr, 0, 0, W, 175.0);
-    cairo_fill(cr);
-    cairo_pattern_destroy(top_g);
-
-    cairo_pattern_t *bot_g = cairo_pattern_create_linear(0, H - 150.0, 0, H);
-    cairo_pattern_add_color_stop_rgba(bot_g, 0.0, 0.010, 0.020, 0.048, 0.0);
-    cairo_pattern_add_color_stop_rgba(bot_g, 1.0, 0.010, 0.020, 0.048, 0.80);
-    cairo_set_source(cr, bot_g);
-    cairo_rectangle(cr, 0, H - 150.0, W, 150.0);
-    cairo_fill(cr);
-    cairo_pattern_destroy(bot_g);
-
-    // Top progress bar
-    cairo_set_source_rgba(cr, 0.58, 0.64, 0.72, 0.16);
-    cairo_rectangle(cr, 0, 0, W, 5.0);
-    cairo_fill(cr);
-    double prog_w = W * clampf(st->progress, 0.0f, 1.0f);
-    if (prog_w > 1.0) {
-        cairo_pattern_t *pg = cairo_pattern_create_linear(0, 0, W, 0);
-        cairo_pattern_add_color_stop_rgba(pg, 0.0, 0.220, 0.741, 0.973, 0.95);
-        cairo_pattern_add_color_stop_rgba(pg, 0.5, 0.506, 0.549, 0.973, 0.95);
-        cairo_pattern_add_color_stop_rgba(pg, 1.0, 0.984, 0.749, 0.141, 0.95);
-        cairo_set_source(cr, pg);
-        cairo_rectangle(cr, 0, 0, prog_w, 5.0);
-        cairo_fill(cr);
-        cairo_pattern_destroy(pg);
-    }
+    // 1. Subtle cinematic top & bottom readability scrims + top progress bar
+    hud_draw_vignette_and_progress(cr, W, H, st->progress, 175.0, 150.0, 5.0);
 
     // Top-left Act badge pill
     if (st->act_badge && st->head_opacity > 0.01f) {
@@ -539,62 +469,15 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
     }
 
     // 2. Main Top Headline
-    if (st->head_opacity > 0.01f && st->headline_markup) {
-        PangoLayout *hl = pango_cairo_create_layout(cr);
-        PangoFontDescription *hd = pango_font_description_from_string("DejaVu Sans Bold 34");
-        pango_layout_set_font_description(hl, hd);
-        pango_layout_set_alignment(hl, PANGO_ALIGN_CENTER);
-        pango_layout_set_width(hl, (int)((W - 580.0) * PANGO_SCALE));
-        pango_layout_set_markup(hl, st->headline_markup, -1);
-
-        cairo_move_to(cr, 290.0, 26.0 + 3.0);
-        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.65 * st->head_opacity);
-        pango_cairo_show_layout(cr, hl);
-
-        cairo_move_to(cr, 290.0, 26.0);
-        cairo_set_source_rgba(cr, 0.97, 0.98, 0.99, st->head_opacity);
-        pango_cairo_show_layout(cr, hl);
-
-        pango_font_description_free(hd);
-        g_object_unref(hl);
-    }
+    hud_draw_headline(cr, W, "DejaVu Sans Bold 34", st->headline_markup,
+                      26.0, 290.0, st->head_opacity);
 
     // 3. Split-screen header badges & center divider
-    if (st->split.enabled && st->split.opacity > 0.01f) {
-        double sop = st->split.opacity;
-        cairo_pattern_t *dv = cairo_pattern_create_linear(W * 0.5, 115.0, W * 0.5, H - 115.0);
-        cairo_pattern_add_color_stop_rgba(dv, 0.0, 0.58, 0.68, 0.85, 0.0);
-        cairo_pattern_add_color_stop_rgba(dv, 0.15, 0.58, 0.68, 0.85, 0.38 * sop);
-        cairo_pattern_add_color_stop_rgba(dv, 0.85, 0.58, 0.68, 0.85, 0.38 * sop);
-        cairo_pattern_add_color_stop_rgba(dv, 1.0, 0.58, 0.68, 0.85, 0.0);
-        cairo_set_source(cr, dv);
-        cairo_rectangle(cr, W * 0.5 - 1.5, 115.0, 3.0, H - 230.0);
-        cairo_fill(cr);
-        cairo_pattern_destroy(dv);
-
-        const struct { const char *t; const char *s; CalloutTheme th; double cx; } sides[2] = {
-            { st->split.left_title,  st->split.left_sub,  st->split.left_theme,  W * 0.25 },
-            { st->split.right_title, st->split.right_sub, st->split.right_theme, W * 0.75 },
-        };
-        for (int i = 0; i < 2; i++) {
-            if (!sides[i].t) continue;
-            double tr, tg, tb;
-            theme_rgb(sides[i].th, &tr, &tg, &tb);
-            double bw = 490.0, bh = sides[i].s ? 74.0 : 48.0;
-            double bx = sides[i].cx - bw * 0.5, by = 112.0;
-            rounded_rect(cr, bx, by, bw, bh, 18.0);
-            cairo_set_source_rgba(cr, 0.028, 0.052, 0.108, 0.86 * sop);
-            cairo_fill_preserve(cr);
-            cairo_set_line_width(cr, 1.8);
-            cairo_set_source_rgba(cr, tr, tg, tb, 0.68 * sop);
-            cairo_stroke(cr);
-            draw_text_aligned(cr, "DejaVu Sans Bold 18", sides[i].t, sides[i].cx, by + 11.0,
-                              PANGO_ALIGN_CENTER, 0, tr, tg, tb, sop, 0);
-            if (sides[i].s) {
-                draw_text_aligned(cr, "DejaVu Sans 13", sides[i].s, sides[i].cx, by + 42.0,
-                                  PANGO_ALIGN_CENTER, 0, 0.86, 0.91, 0.98, sop, 0);
-            }
-        }
+    if (st->split.enabled) {
+        hud_draw_split_banner(cr, W, H, st->split.opacity,
+                              "DejaVu Sans Bold 18", "DejaVu Sans 13", 490.0, 112.0,
+                              st->split.left_title, st->split.left_sub, st->split.left_theme,
+                              st->split.right_title, st->split.right_sub, st->split.right_theme);
     }
 
     // 4. Right-Side Live Signal Lab Panel
@@ -603,46 +486,9 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
     // 5. Floating 3D-Projected Callouts
     for (int i = 0; i < st->callout_count && i < SPK_MAX_CALLOUTS; i++) {
         const SpkCallout *c = &st->callouts[i];
-        if (!c->text || c->opacity <= 0.01f) continue;
-        double tr, tg, tb;
-        theme_rgb(c->theme, &tr, &tg, &tb);
-        double op = c->opacity;
-
-        PangoLayout *cl = pango_cairo_create_layout(cr);
-        PangoFontDescription *cd = pango_font_description_from_string("DejaVu Sans Bold 15");
-        pango_layout_set_font_description(cl, cd);
-        pango_layout_set_text(cl, c->text, -1);
-        int tw, th;
-        pango_layout_get_pixel_size(cl, &tw, &th);
-        double bw = tw + 34.0, bh = th + 18.0;
-        double bx = clampf(c->box_x - bw * 0.5f, 24.0f, (float)(W - bw - 24.0));
-        double by = clampf(c->box_y - bh * 0.5f, 96.0f, (float)(H - bh - 92.0));
-
-        // Leader line to 3D anchor
-        cairo_set_line_width(cr, 2.0);
-        cairo_set_source_rgba(cr, tr, tg, tb, 0.72 * op);
-        cairo_move_to(cr, bx + bw * 0.5, by + bh * 0.5);
-        cairo_line_to(cr, c->anchor_x, c->anchor_y);
-        cairo_stroke(cr);
-
-        cairo_arc(cr, c->anchor_x, c->anchor_y, 5.5, 0, 2.0 * M_PI);
-        cairo_set_source_rgba(cr, tr, tg, tb, op);
-        cairo_fill(cr);
-
-        // Label box
-        rounded_rect(cr, bx, by, bw, bh, 12.0);
-        cairo_set_source_rgba(cr, 0.025, 0.048, 0.098, 0.90 * op);
-        cairo_fill_preserve(cr);
-        cairo_set_line_width(cr, 1.8);
-        cairo_set_source_rgba(cr, tr, tg, tb, 0.78 * op);
-        cairo_stroke(cr);
-
-        cairo_move_to(cr, bx + 17.0, by + 9.0);
-        cairo_set_source_rgba(cr, 0.96, 0.98, 1.0, op);
-        pango_cairo_show_layout(cr, cl);
-
-        pango_font_description_free(cd);
-        g_object_unref(cl);
+        hud_draw_callout_box(cr, W, H, "DejaVu Sans Bold 15",
+                             c->anchor_x, c->anchor_y, c->box_x, c->box_y,
+                             c->text, c->theme, c->opacity, 96.0, 92.0);
     }
 
     // 6. Interactive Quiz Countdown Banner
@@ -681,7 +527,6 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
             draw_text_aligned(cr, "DejaVu Sans Bold 14", st->demo_stage_label,
                               W * 0.5, by + 40.0, PANGO_ALIGN_CENTER, 0, 0.96, 0.98, 1.0, dop, 0);
         }
-        // Live demo mini progress bar
         double bar_x = bx + 28.0, bar_y = by + bh - 14.0, bar_w = bw - 56.0;
         rounded_rect(cr, bar_x, bar_y, bar_w, 6.0, 3.0);
         cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.16 * dop);
@@ -691,14 +536,13 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
         cairo_fill(cr);
     }
 
-    // 8. Formula Banner (auto-sized to text width)
+    // 8. Formula Banner (auto-sized to text width, cached font)
     if (st->formula_banner && st->formula_opacity > 0.01f) {
         double fop = st->formula_opacity;
         double tr, tg, tb;
         theme_rgb(st->formula_theme, &tr, &tg, &tb);
         PangoLayout *fl = pango_cairo_create_layout(cr);
-        PangoFontDescription *fd = pango_font_description_from_string("DejaVu Sans Bold 16.5");
-        pango_layout_set_font_description(fl, fd);
+        pango_layout_set_font_description(fl, hud_get_cached_font("DejaVu Sans Bold 16.5"));
         pango_layout_set_text(fl, st->formula_banner, -1);
         int tw, th;
         pango_layout_get_pixel_size(fl, &tw, &th);
@@ -713,16 +557,14 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
         cairo_move_to(cr, W * 0.5 - tw * 0.5, by + 12.0);
         cairo_set_source_rgba(cr, tr, tg, tb, fop);
         pango_cairo_show_layout(cr, fl);
-        pango_font_description_free(fd);
         g_object_unref(fl);
     }
 
-    // 9. Bottom Subtitle Pill
+    // 9. Bottom Subtitle Pill (cached font)
     if (st->sub_pill_text && st->sub_opacity > 0.01f) {
         double sop = st->sub_opacity;
         PangoLayout *sl = pango_cairo_create_layout(cr);
-        PangoFontDescription *sd = pango_font_description_from_string("DejaVu Sans Bold 17");
-        pango_layout_set_font_description(sl, sd);
+        pango_layout_set_font_description(sl, hud_get_cached_font("DejaVu Sans Bold 17"));
         pango_layout_set_text(sl, st->sub_pill_text, -1);
         int tw, th;
         pango_layout_get_pixel_size(sl, &tw, &th);
@@ -737,38 +579,12 @@ void spk_hud_draw_and_composite(SpkHudCairo *hud, uint8_t *vk_rgba, const SpkHud
         cairo_move_to(cr, bx + 28.0, by + 12.0);
         cairo_set_source_rgba(cr, 0.94, 0.97, 1.0, sop);
         pango_cairo_show_layout(cr, sl);
-        pango_font_description_free(sd);
         g_object_unref(sl);
     }
 
     // 10. Smooth scene transition dip-to-dark veil
-    if (st->transition_dim > 0.005f) {
-        cairo_set_source_rgba(cr, 0.008, 0.014, 0.032, clampf(st->transition_dim, 0.0f, 1.0f));
-        cairo_rectangle(cr, 0, 0, W, H);
-        cairo_fill(cr);
-    }
+    hud_draw_transition_veil(cr, W, H, st->transition_dim, 0.008, 0.014, 0.032, 1.0f);
 
-    // Alpha-composite Cairo ARGB32 (premultiplied BGRA on little-endian) onto Vulkan RGBA8 buffer
-    cairo_surface_flush(hud->surface);
-    const uint8_t *src = cairo_image_surface_get_data(hud->surface);
-    size_t npix = (size_t)hud->width * (size_t)hud->height;
-    for (size_t i = 0; i < npix; i++) {
-        uint32_t sa = src[i * 4 + 3];
-        if (sa == 0) continue;
-        uint32_t sr = src[i * 4 + 2];
-        uint32_t sg = src[i * 4 + 1];
-        uint32_t sb = src[i * 4 + 0];
-        if (sa == 255) {
-            vk_rgba[i * 4 + 0] = (uint8_t)sr;
-            vk_rgba[i * 4 + 1] = (uint8_t)sg;
-            vk_rgba[i * 4 + 2] = (uint8_t)sb;
-            vk_rgba[i * 4 + 3] = 255;
-        } else {
-            uint32_t inv = 255 - sa;
-            vk_rgba[i * 4 + 0] = (uint8_t)(sr + ((vk_rgba[i * 4 + 0] * inv + 127) / 255));
-            vk_rgba[i * 4 + 1] = (uint8_t)(sg + ((vk_rgba[i * 4 + 1] * inv + 127) / 255));
-            vk_rgba[i * 4 + 2] = (uint8_t)(sb + ((vk_rgba[i * 4 + 2] * inv + 127) / 255));
-            vk_rgba[i * 4 + 3] = 255;
-        }
-    }
+    // Fast 64-bit word-skipping Cairo BGRA -> Vulkan RGBA8 compositing
+    hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);
 }

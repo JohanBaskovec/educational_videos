@@ -29,11 +29,26 @@ typedef struct {
     Vec4 colorOuter;    // rgb = halo color, a = 0
 } GlowPush;
 
+#define MAX_GPU_SLABS 8
+
 typedef struct {
     VkBuffer vbuf;
     VkDeviceMemory vmem;
+    Vertex *vptr;
+    uint32_t vcap;
+    uint32_t vused;
+
     VkBuffer ibuf;
     VkDeviceMemory imem;
+    uint32_t *iptr;
+    uint32_t icap;
+    uint32_t iused;
+} GpuSlab;
+
+typedef struct {
+    int slab_id;
+    int32_t vertex_offset;
+    uint32_t first_index;
     uint32_t index_count;
 } GpuMesh;
 
@@ -89,6 +104,10 @@ typedef struct {
     VkPipeline pipe_glow;
 
     int active_pipe; // 0=none, 1=opaque, 2=trans, 3=glow
+    int active_slab; // currently bound mega-slab (-1=none)
+
+    GpuSlab slabs[MAX_GPU_SLABS];
+    int slab_count;
 
     GpuMesh meshes[MAX_GPU_MESHES];
     int mesh_count;

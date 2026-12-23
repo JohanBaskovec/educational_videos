@@ -72,7 +72,6 @@ typedef struct {
     int height;
     cairo_surface_t *surface;
     cairo_t *cr;
-    uint8_t *rgba_buf;
 } YtHudCairo;
 
 void yt_hud_init(YtHudCairo *hud, int width, int height);

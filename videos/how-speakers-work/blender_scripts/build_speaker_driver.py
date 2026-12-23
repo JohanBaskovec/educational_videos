@@ -21,6 +21,8 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_export_utils import (
+    append_box,
+    append_swept_tube,
     assign_mat,
     clear_scene,
     create_lathe_object,
@@ -32,45 +34,6 @@ from blender_export_utils import (
 BASE_DIR = Path("/home/antigravity/JohanBaskovec/educational_videos/videos/how-speakers-work")
 BLEND_OUT = BASE_DIR / "blender_models" / "speaker_driver.blend"
 BMESH_OUT = BASE_DIR / "assets" / "speaker_driver.bmesh"
-
-
-def append_box(bm, sx, sy, sz, cx, cy, cz, bw=0.01, rot_euler=None, segs=2):
-    sub = bmesh.new()
-    bmesh.ops.create_cube(sub, size=1.0)
-    bmesh.ops.scale(sub, vec=Vector((sx, sy, sz)), verts=sub.verts)
-    if bw > 0:
-        bmesh.ops.bevel(sub, geom=sub.edges[:], offset=bw, segments=segs, affect='EDGES', clamp_overlap=True)
-    if rot_euler:
-        bmesh.ops.rotate(sub, cent=(0, 0, 0), matrix=Euler(rot_euler, 'XYZ').to_matrix(), verts=sub.verts)
-    bmesh.ops.translate(sub, vec=Vector((cx, cy, cz)), verts=sub.verts)
-    me = bpy.data.meshes.new("_tmp")
-    sub.to_mesh(me); sub.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
-
-
-def append_swept_tube(bm, pts, rad, segs=10):
-    n = len(pts)
-    rings = []
-    prev_n = None
-    for i in range(n):
-        p = Vector(pts[i])
-        t = (Vector(pts[1]) - p).normalized() if i == 0 else ((p - Vector(pts[-2])).normalized() if i == n - 1 else (Vector(pts[i + 1]) - Vector(pts[i - 1])).normalized())
-        if prev_n is None:
-            ref = Vector((0, 0, 1)) if abs(t.z) < 0.85 else Vector((1, 0, 0))
-            b = t.cross(ref).normalized()
-            nrm = b.cross(t).normalized()
-        else:
-            nrm = (prev_n - t * prev_n.dot(t)).normalized()
-            b = t.cross(nrm).normalized()
-        prev_n = nrm
-        ring = [bm.verts.new(p + nrm * (rad * math.cos(2.0 * math.pi * k / segs)) + b * (rad * math.sin(2.0 * math.pi * k / segs))) for k in range(segs)]
-        rings.append(ring)
-    for i in range(n - 1):
-        r0, r1 = rings[i], rings[i + 1]
-        for k in range(segs):
-            kn = (k + 1) % segs
-            bm.faces.new((r0[k], r1[k], r1[kn], r0[kn]))
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
 
 
 def add_basket(name, mat, cutaway=False):

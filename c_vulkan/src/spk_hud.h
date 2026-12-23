@@ -91,7 +91,6 @@ typedef struct {
     int height;
     cairo_surface_t *surface;
     cairo_t *cr;
-    uint8_t *rgba_buf;
 } SpkHudCairo;
 
 void spk_hud_init(SpkHudCairo *hud, int width, int height);

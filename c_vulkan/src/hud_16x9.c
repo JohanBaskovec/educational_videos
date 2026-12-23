@@ -1,4 +1,5 @@
 #include "hud_16x9.h"
+#include "hud_common.h"
 #include "math3d.h"
 #include <pango/pangocairo.h>
 #include <stdlib.h>
@@ -10,57 +11,25 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static void yt_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
-    if (r > w * 0.5) r = w * 0.5;
-    if (r > h * 0.5) r = h * 0.5;
-    cairo_new_sub_path(cr);
-    cairo_arc(cr, x + w - r, y + r, r, -M_PI * 0.5, 0.0);
-    cairo_arc(cr, x + w - r, y + h - r, r, 0.0, M_PI * 0.5);
-    cairo_arc(cr, x + r, y + h - r, r, M_PI * 0.5, M_PI);
-    cairo_arc(cr, x + r, y + r, r, M_PI, M_PI * 1.5);
-    cairo_close_path(cr);
-}
-
-static void yt_theme_rgb(CalloutTheme th, double *r, double *g, double *b) {
-    switch (th) {
-        case THEME_GOLD:  *r = 0.984; *g = 0.749; *b = 0.141; break;
-        case THEME_CORAL: *r = 0.984; *g = 0.443; *b = 0.522; break;
-        case THEME_GREEN: *r = 0.290; *g = 0.871; *b = 0.502; break;
-        case THEME_CYAN:
-        default:          *r = 0.220; *g = 0.741; *b = 0.973; break;
-    }
-}
+#define yt_rounded_rect hud_rounded_rect
+#define yt_theme_rgb    hud_theme_rgb
 
 void yt_hud_init(YtHudCairo *hud, int width, int height) {
     hud->width = width;
     hud->height = height;
     hud->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
     hud->cr = cairo_create(hud->surface);
-    hud->rgba_buf = (uint8_t *)malloc((size_t)width * (size_t)height * 4);
 }
 
 void yt_hud_destroy(YtHudCairo *hud) {
     if (hud->cr) cairo_destroy(hud->cr);
     if (hud->surface) cairo_surface_destroy(hud->surface);
-    free(hud->rgba_buf);
     memset(hud, 0, sizeof(*hud));
 }
 
 static void draw_centered_text(cairo_t *cr, const char *font_str, const char *text, double cx, double y,
                                double r, double g, double b, double a, int is_markup) {
-    PangoLayout *lay = pango_cairo_create_layout(cr);
-    PangoFontDescription *desc = pango_font_description_from_string(font_str);
-    pango_layout_set_font_description(lay, desc);
-    pango_layout_set_alignment(lay, PANGO_ALIGN_CENTER);
-    if (is_markup) pango_layout_set_markup(lay, text, -1);
-    else pango_layout_set_text(lay, text, -1);
-    int tw, th;
-    pango_layout_get_pixel_size(lay, &tw, &th);
-    cairo_move_to(cr, cx - tw * 0.5, y);
-    cairo_set_source_rgba(cr, r, g, b, a);
-    pango_cairo_show_layout(cr, lay);
-    pango_font_description_free(desc);
-    g_object_unref(lay);
+    hud_draw_text_aligned(cr, font_str, text, cx, y, PANGO_ALIGN_CENTER, 0.0, r, g, b, a, is_markup);
 }
 
 void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudState *st) {
@@ -73,114 +42,19 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
     cairo_paint(cr);
     cairo_restore(cr);
 
-    // -----------------------------------------------------------------------
-    // 1. CINEMATIC WIDESCREEN VIGNETTE (Subtle top & bottom readability scrim)
-    // -----------------------------------------------------------------------
-    cairo_pattern_t *top_g = cairo_pattern_create_linear(0, 0, 0, 180.0);
-    cairo_pattern_add_color_stop_rgba(top_g, 0.0, 0.012, 0.024, 0.055, 0.72);
-    cairo_pattern_add_color_stop_rgba(top_g, 1.0, 0.012, 0.024, 0.055, 0.0);
-    cairo_set_source(cr, top_g);
-    cairo_rectangle(cr, 0, 0, W, 180.0);
-    cairo_fill(cr);
-    cairo_pattern_destroy(top_g);
+    // 1. Cinematic widescreen vignette + top progress bar
+    hud_draw_vignette_and_progress(cr, W, H, st->progress, 180.0, 155.0, 5.0);
 
-    cairo_pattern_t *bot_g = cairo_pattern_create_linear(0, H - 155.0, 0, H);
-    cairo_pattern_add_color_stop_rgba(bot_g, 0.0, 0.012, 0.024, 0.055, 0.0);
-    cairo_pattern_add_color_stop_rgba(bot_g, 1.0, 0.012, 0.024, 0.055, 0.78);
-    cairo_set_source(cr, bot_g);
-    cairo_rectangle(cr, 0, H - 155.0, W, 155.0);
-    cairo_fill(cr);
-    cairo_pattern_destroy(bot_g);
+    // 2. Sleek YouTube top headline
+    hud_draw_headline(cr, W, "Inter Display Heavy 38", st->headline_markup,
+                      34.0 + st->head_slide_y, 80.0, st->head_opacity);
 
-    // Top-edge progress hairline
-    cairo_set_source_rgba(cr, 0.58, 0.64, 0.72, 0.16);
-    cairo_rectangle(cr, 0, 0, W, 5.0);
-    cairo_fill(cr);
-
-    double prog_w = W * clampf(st->progress, 0.0f, 1.0f);
-    if (prog_w > 1.0) {
-        cairo_pattern_t *pg = cairo_pattern_create_linear(0, 0, W, 0);
-        cairo_pattern_add_color_stop_rgba(pg, 0.0, 0.220, 0.741, 0.973, 0.95);
-        cairo_pattern_add_color_stop_rgba(pg, 0.5, 0.506, 0.549, 0.973, 0.95);
-        cairo_pattern_add_color_stop_rgba(pg, 1.0, 0.984, 0.749, 0.141, 0.95);
-        cairo_set_source(cr, pg);
-        cairo_rectangle(cr, 0, 0, prog_w, 5.0);
-        cairo_fill(cr);
-        cairo_pattern_destroy(pg);
-    }
-
-    // -----------------------------------------------------------------------
-    // 2. SLEEK YOUTUBE TOP HEADLINE
-    // -----------------------------------------------------------------------
-    if (st->head_opacity > 0.01f && st->headline_markup) {
-        double hy = 34.0 + st->head_slide_y;
-        // Soft drop shadow
-        PangoLayout *hl = pango_cairo_create_layout(cr);
-        PangoFontDescription *hd = pango_font_description_from_string("Inter Display Heavy 38");
-        pango_layout_set_font_description(hl, hd);
-        pango_layout_set_alignment(hl, PANGO_ALIGN_CENTER);
-        pango_layout_set_width(hl, (int)((W - 160.0) * PANGO_SCALE));
-        pango_layout_set_markup(hl, st->headline_markup, -1);
-
-        int hw, hh;
-        pango_layout_get_pixel_size(hl, &hw, &hh);
-        double hx = 80.0;
-
-        cairo_move_to(cr, hx, hy + 4.0);
-        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.62 * st->head_opacity);
-        pango_cairo_show_layout(cr, hl);
-
-        cairo_move_to(cr, hx, hy);
-        cairo_set_source_rgba(cr, 0.973, 0.980, 0.988, st->head_opacity);
-        pango_cairo_show_layout(cr, hl);
-
-        pango_font_description_free(hd);
-        g_object_unref(hl);
-    }
-
-    // -----------------------------------------------------------------------
-    // 3. 16:9 SPLIT-SCREEN DIVIDER & LEFT / RIGHT HEADER BADGES
-    // -----------------------------------------------------------------------
-    if (st->split.enabled && st->split.opacity > 0.01f) {
-        double sop = st->split.opacity;
-        // Center vertical glowing glass divider
-        cairo_pattern_t *dv = cairo_pattern_create_linear(W * 0.5, 130.0, W * 0.5, H - 120.0);
-        cairo_pattern_add_color_stop_rgba(dv, 0.0, 0.58, 0.68, 0.85, 0.0);
-        cairo_pattern_add_color_stop_rgba(dv, 0.15, 0.58, 0.68, 0.85, 0.35 * sop);
-        cairo_pattern_add_color_stop_rgba(dv, 0.85, 0.58, 0.68, 0.85, 0.35 * sop);
-        cairo_pattern_add_color_stop_rgba(dv, 1.0, 0.58, 0.68, 0.85, 0.0);
-        cairo_set_source(cr, dv);
-        cairo_rectangle(cr, W * 0.5 - 1.5, 130.0, 3.0, H - 250.0);
-        cairo_fill(cr);
-        cairo_pattern_destroy(dv);
-
-        const struct {
-            const char *t;
-            const char *s;
-            CalloutTheme th;
-            double cx;
-        } sides[2] = {
-            { st->split.left_title,  st->split.left_sub,  st->split.left_theme,  W * 0.25 },
-            { st->split.right_title, st->split.right_sub, st->split.right_theme, W * 0.75 },
-        };
-        for (int i = 0; i < 2; i++) {
-            if (!sides[i].t) continue;
-            double tr, tg, tb;
-            yt_theme_rgb(sides[i].th, &tr, &tg, &tb);
-            double bw = 545.0, bh = sides[i].s ? 78.0 : 52.0;
-            double bx = sides[i].cx - bw * 0.5, by = 122.0;
-            yt_rounded_rect(cr, bx, by, bw, bh, 18.0);
-            cairo_set_source_rgba(cr, 0.031, 0.055, 0.110, 0.84 * sop);
-            cairo_fill_preserve(cr);
-            cairo_set_line_width(cr, 1.8);
-            cairo_set_source_rgba(cr, tr, tg, tb, 0.62 * sop);
-            cairo_stroke(cr);
-
-            draw_centered_text(cr, "Inter Display Heavy 20", sides[i].t, sides[i].cx, by + 11.0, tr, tg, tb, sop, 0);
-            if (sides[i].s) {
-                draw_centered_text(cr, "Inter Medium 14", sides[i].s, sides[i].cx, by + 44.0, 0.84, 0.88, 0.94, 0.92 * sop, 0);
-            }
-        }
+    // 3. 16:9 Split-screen divider & left/right header badges
+    if (st->split.enabled) {
+        hud_draw_split_banner(cr, W, H, st->split.opacity,
+                              "Inter Display Heavy 20", "Inter Medium 14", 545.0, 122.0,
+                              st->split.left_title, st->split.left_sub, st->split.left_theme,
+                              st->split.right_title, st->split.right_sub, st->split.right_theme);
     }
 
     // -----------------------------------------------------------------------
@@ -641,35 +515,9 @@ void yt_hud_draw_and_composite(YtHudCairo *hud, uint8_t *vk_rgba, const YtHudSta
         g_object_unref(pl);
     }
 
-    // -----------------------------------------------------------------------
-    // 11. SMOOTH DIP-TO-DARK CINEMATIC SCENE TRANSITION VEIL
-    // -----------------------------------------------------------------------
-    if (st->transition_dim > 0.005f) {
-        cairo_set_source_rgba(cr, 0.012, 0.024, 0.055, clampf(st->transition_dim, 0.0f, 0.92f));
-        cairo_rectangle(cr, 0, 0, W, H);
-        cairo_fill(cr);
-    }
+    // 11. Smooth dip-to-dark cinematic scene transition veil
+    hud_draw_transition_veil(cr, W, H, st->transition_dim, 0.012, 0.024, 0.055, 0.92f);
 
-    // Premultiplied BGRA (Cairo) -> Straight RGBA over Vulkan frame
-    cairo_surface_flush(hud->surface);
-    const uint8_t *src = cairo_image_surface_get_data(hud->surface);
-    int stride = cairo_image_surface_get_stride(hud->surface);
-    int w = hud->width, h = hud->height;
-
-    for (int y = 0; y < h; y++) {
-        const uint8_t *srow = src + y * stride;
-        uint8_t *drow = vk_rgba + (size_t)y * (size_t)w * 4;
-        for (int x = 0; x < w; x++) {
-            uint32_t a = srow[x * 4 + 3];
-            if (a == 0) continue;
-            uint32_t inv_a = 255 - a;
-            uint32_t sr = srow[x * 4 + 2];
-            uint32_t sg = srow[x * 4 + 1];
-            uint32_t sb = srow[x * 4 + 0];
-            drow[x * 4 + 0] = (uint8_t)(sr + (drow[x * 4 + 0] * inv_a + 127) / 255);
-            drow[x * 4 + 1] = (uint8_t)(sg + (drow[x * 4 + 1] * inv_a + 127) / 255);
-            drow[x * 4 + 2] = (uint8_t)(sb + (drow[x * 4 + 2] * inv_a + 127) / 255);
-            drow[x * 4 + 3] = 255;
-        }
-    }
+    // Fast 64-bit word-skipping premultiplied BGRA -> straight RGBA over Vulkan frame
+    hud_composite_argb32_over_rgba8(hud->surface, vk_rgba, hud->width, hud->height);
 }

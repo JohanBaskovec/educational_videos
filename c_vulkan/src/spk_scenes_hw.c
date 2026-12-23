@@ -8,14 +8,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static float in_span_frac(SpkTimeSpan sp, float sec, int *active) {
-    if (sp.dur > 0.05f && sec >= sp.start && sec <= sp.end) {
-        if (active) *active = 1;
-        return clampf((sec - sp.start) / sp.dur, 0.0f, 1.0f);
-    }
-    if (active) *active = 0;
-    return 0.0f;
-}
+#define in_span_frac spk_in_span_frac
 
 static void draw_studio_floor(VkEngine *vk, const SpkScene *s, float y_pos) {
     spk_draw_studio_floor(vk, s, y_pos);
@@ -369,11 +362,11 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         Mat4 tip_xf = mat4_mul(iem_xf, mat4_mul(mat4_translate(v3(0.0f, -0.28f * leak, 0.0f)), mat4_rotate_z(0.18f * leak)));
         float drum_flex = 0.08f * (1.0f - 0.85f * leak) * sinf(sec * 6.0f);
 
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "iem_shell_cut"), tip_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "iem_tip_cut"), tip_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_drum"),
+        bmesh_draw_part(vk, &s->hp, s->hp_iem_shell, tip_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_iem_tip, tip_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_ear_drum,
                         mat4_mul(iem_xf, mat4_translate(v3(0, drum_flex, 0))), 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_canal_cut"), iem_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_ear_canal, iem_xf, 1.0f);
 
         for (int i = 0; i < 18; i++) {
             float u = (float)i / 17.0f;
@@ -404,14 +397,14 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         float sep = 0.62f * smoothstepf(0.4f, 2.6f, lt);
         float pist = 0.16f * sinf(sec * 5.2f);
         Mat4 pl_xf = mat4_mul(mat4_rotate_x(0.35f), mat4_scale(v3(1.15f, 1.15f, 1.15f)));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_frame"), pl_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_magnets_front"),
+        bmesh_draw_part(vk, &s->hp, s->hp_planar_frame, pl_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_planar_mag_f,
                         mat4_mul(pl_xf, mat4_translate(v3(0, sep, 0))), 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_magnets_back"),
+        bmesh_draw_part(vk, &s->hp, s->hp_planar_mag_b,
                         mat4_mul(pl_xf, mat4_translate(v3(0, -sep, 0))), 1.0f);
         Mat4 d_xf = mat4_mul(pl_xf, mat4_translate(v3(0, pist, 0)));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_trace"), d_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "planar_diaphragm"), d_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_planar_trace, d_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_planar_film, d_xf, 1.0f);
 
         // Uniform emerald Lorentz arrows pushing evenly across the whole flat surface!
         float f_dir = (pist >= 0.0f) ? 1.0f : -1.0f;
@@ -431,13 +424,13 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
 
         float rock = 0.095f * sinf(sec * 7.5f);
         Mat4 ba_xf = mat4_scale(v3(1.15f, 1.15f, 1.15f));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_shell"), ba_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_magnets"), ba_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_coil"), ba_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_ba_shell, ba_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_ba_mags, ba_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_ba_coil, ba_xf, 1.0f);
         Mat4 reed_xf = mat4_mul(ba_xf, mat4_mul(mat4_translate(v3(-0.95f, -0.05f, 0)),
                        mat4_mul(mat4_rotate_z(rock), mat4_translate(v3(0.95f, 0.05f, 0)))));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_armature"), reed_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ba_diaphragm"),
+        bmesh_draw_part(vk, &s->hp, s->hp_ba_arm, reed_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_ba_mem,
                         mat4_mul(ba_xf, mat4_translate(v3(0, rock * 1.45f, 0))), 1.0f);
 
         // Acoustic wave rings emerging upward out of the top nozzle spout (x = +0.98, y = +1.35)!
@@ -469,9 +462,9 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
 
         Mat4 cl_xf = mat4_mul(mat4_translate(v3(-2.15f, -0.1f, 0.0f)),
                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.95f, 0.95f, 0.95f))));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), cl_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_closed_cut"), cl_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), cl_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_earpad_cut, cl_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_cup_closed_cut, cl_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_baffle_cut, cl_xf, 1.0f);
         spk_draw_speaker_driver(vk, s, mat4_mul(cl_xf, mat4_scale(v3(0.32f, 0.32f, 0.32f))), 1, 0.14f * sinf(sec * 5.0f), 0.0f, 0.2f);
         float bounce = fabsf(sinf(sec * 4.5f));
         spk_draw_prim(vk, s->m_sphere, mat4_mul(mat4_translate(v3(-2.45f - 0.35f * bounce, -0.1f, 0.1f)), mat4_scale(v3(0.12f, 0.12f, 0.12f))),
@@ -479,10 +472,10 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
 
         Mat4 op_xf = mat4_mul(mat4_translate(v3(2.35f, -0.1f, 0.0f)),
                               mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.95f, 0.95f, 0.95f))));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), op_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_open_cut"), op_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_open_grille_cut"), op_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), op_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_earpad_cut, op_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_cup_open_cut, op_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_open_grille_cut, op_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_baffle_cut, op_xf, 1.0f);
         spk_draw_speaker_driver(vk, s, mat4_mul(op_xf, mat4_scale(v3(0.32f, 0.32f, 0.32f))), 1, 0.14f * sinf(sec * 5.0f), 0.0f, 0.2f);
         for (int r = 0; r < 3; r++) {
             float prog = fmodf(sec * 0.9f + r / 3.0f, 1.0f);
@@ -504,12 +497,12 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
 
         Mat4 cup_xf = mat4_mul(mat4_translate(v3(-1.35f, 0.0f, 0.0f)),
                                mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.12f, 1.12f, 1.12f))));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), cup_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_closed_cut"), cup_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), cup_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_anc_dsp"), cup_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_mic_ext"), cup_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_mic_int"), cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_earpad_cut, cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_cup_closed_cut, cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_baffle_cut, cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_anc_dsp, cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_mic_ext, cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_mic_int, cup_xf, 1.0f);
         spk_draw_speaker_driver(vk, s, mat4_mul(cup_xf, mat4_scale(v3(0.34f, 0.34f, 0.34f))), 1, 0.14f * sinf(sec * 5.0f), 0.0f, 0.3f);
 
         // Incoming blue noise wave + Red 180-deg anti-wave inside earcup + Calm green sum!
@@ -553,11 +546,11 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         float exp = 0.62f * smoothstepf(2.5f, 6.5f, lt);
         Mat4 cup_xf = mat4_mul(mat4_translate(v3(1.15f, 0.0f, 0.0f)),
                                mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(1.12f, 1.12f, 1.12f))));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_cup_closed_cut"), mat4_mul(cup_xf, mat4_translate(v3(0, -exp, 0))), 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_anc_dsp"), cup_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_bt_battery"), cup_xf, 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_baffle_cut"), mat4_mul(cup_xf, mat4_translate(v3(0, exp * 0.4f, 0))), 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "hp_earpad_cut"), mat4_mul(cup_xf, mat4_translate(v3(0, exp * 0.7f, 0))), 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_cup_closed_cut, mat4_mul(cup_xf, mat4_translate(v3(0, -exp, 0))), 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_anc_dsp, cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_bt_batt, cup_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_baffle_cut, mat4_mul(cup_xf, mat4_translate(v3(0, exp * 0.4f, 0))), 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_earpad_cut, mat4_mul(cup_xf, mat4_translate(v3(0, exp * 0.7f, 0))), 1.0f);
         spk_draw_speaker_driver(vk, s, mat4_mul(cup_xf, mat4_mul(mat4_translate(v3(0, exp * 0.4f, 0)), mat4_scale(v3(0.35f, 0.35f, 0.35f)))), 1, 0.10f * sinf(sec * 5.0f), 0.0f, 0.25f);
 
         // Wireless Bluetooth radio arcs traveling from Smartphone (-2.2) -> Headphone (+0.2)!
@@ -585,8 +578,8 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         hud->sub_pill_text = "ITD (micro-retard) · ILD (ombre tête) · Filtre du pavillon de l'oreille";
 
         Mat4 head_xf = mat4_mul(mat4_translate(v3(-1.05f, -0.05f, 0.0f)), mat4_scale(v3(1.15f, 1.15f, 1.15f)));
-        bmesh_draw_part(vk, &s->elec, bmesh_find(&s->elec, "spatial_head"), head_xf, 1.0f);
-        bmesh_draw_part(vk, &s->elec, bmesh_find(&s->elec, "spatial_ears"), head_xf, 1.0f);
+        bmesh_draw_part(vk, &s->elec, s->elec_head, head_xf, 1.0f);
+        bmesh_draw_part(vk, &s->elec, s->elec_ears, head_xf, 1.0f);
 
         float r_orb = 2.05f;
         Vec3 orb = v3(-1.05f + r_orb * sinf(az), 0.18f, r_orb * cosf(az));
@@ -639,9 +632,9 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         // 4) Eardrum & translucent ear canal at x = +5.2!
         Mat4 ear_xf = mat4_mul(mat4_translate(v3(4.5f, 0.0f, 0.0f)),
                                mat4_mul(mat4_rotate_z(-(float)M_PI * 0.5f), mat4_scale(v3(0.85f, 0.85f, 0.85f))));
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_drum"),
+        bmesh_draw_part(vk, &s->hp, s->hp_ear_drum,
                         mat4_mul(ear_xf, mat4_translate(v3(0, 0.08f * sinf(sec * 5.0f), 0))), 1.0f);
-        bmesh_draw_part(vk, &s->hp, bmesh_find(&s->hp, "ear_canal_cut"), ear_xf, 1.0f);
+        bmesh_draw_part(vk, &s->hp, s->hp_ear_canal, ear_xf, 1.0f);
 
         // 5) Blazing golden note particle riding through the entire chain!
         float u = clampf(lt / fmaxf(dur, 1.0f), 0.0f, 1.0f);
