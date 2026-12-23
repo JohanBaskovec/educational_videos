@@ -121,9 +121,19 @@ int spk_scene_init(SpkScene *s, VkEngine *vk, const char *scenes_json_path, cons
     s->drv_dust_cut   = bmesh_find(&s->drv, "dustcap_cut");
     s->drv_bolts      = bmesh_find(&s->drv, "bolts");
     s->drv_bolts_cut  = bmesh_find(&s->drv, "bolts_cut");
+    s->drv_term       = bmesh_find(&s->drv, "terminals");
+    s->drv_term_cut   = bmesh_find(&s->drv, "terminals_cut");
+    s->drv_tinsel     = bmesh_find(&s->drv, "tinsel_leads");
+    s->drv_tinsel_cut = bmesh_find(&s->drv, "tinsel_leads_cut");
+
+    s->mon_hw         = bmesh_find(&s->mon, "monitor_hardware");
+    s->elec_ferrite   = bmesh_find(&s->elec, "pcb_ferrite_core");
+    s->elec_conns     = bmesh_find(&s->elec, "pcb_connectors");
+    s->elec_smd       = bmesh_find(&s->elec, "pcb_smd_array");
 
     // Cache context_pack sub-mesh indices
     s->ctx_hp_band     = bmesh_find(&s->ctx, "full_hp_headband");
+    s->ctx_hp_cushion  = bmesh_find(&s->ctx, "full_hp_cushion");
     s->ctx_hp_yokes    = bmesh_find(&s->ctx, "full_hp_yokes");
     s->ctx_hp_lshell   = bmesh_find(&s->ctx, "full_hp_left_shell");
     s->ctx_hp_lpad     = bmesh_find(&s->ctx, "full_hp_left_pad");
@@ -131,27 +141,34 @@ int spk_scene_init(SpkScene *s, VkEngine *vk, const char *scenes_json_path, cons
     s->ctx_hp_rshell   = bmesh_find(&s->ctx, "full_hp_right_shell");
     s->ctx_hp_rpad     = bmesh_find(&s->ctx, "full_hp_right_pad");
     s->ctx_hp_rring    = bmesh_find(&s->ctx, "full_hp_right_ring");
+    s->ctx_hp_rbaffle  = bmesh_find(&s->ctx, "full_hp_right_baffle");
     s->ctx_lap_base    = bmesh_find(&s->ctx, "laptop_base");
     s->ctx_lap_deck    = bmesh_find(&s->ctx, "laptop_deck");
     s->ctx_lap_keys    = bmesh_find(&s->ctx, "laptop_keys");
     s->ctx_lap_lid     = bmesh_find(&s->ctx, "laptop_lid");
     s->ctx_lap_scr     = bmesh_find(&s->ctx, "laptop_screen");
+    s->ctx_lap_scr_ui  = bmesh_find(&s->ctx, "laptop_screen_ui");
     s->ctx_lap_mobo    = bmesh_find(&s->ctx, "laptop_mobo");
     s->ctx_lap_chips   = bmesh_find(&s->ctx, "laptop_chips");
+    s->ctx_lap_cooling = bmesh_find(&s->ctx, "laptop_cooling");
     s->ctx_lap_traces  = bmesh_find(&s->ctx, "laptop_traces");
     s->ctx_phone_body  = bmesh_find(&s->ctx, "phone_body");
     s->ctx_phone_scr   = bmesh_find(&s->ctx, "phone_screen");
+    s->ctx_phone_scr_ui= bmesh_find(&s->ctx, "phone_screen_ui");
+    s->ctx_phone_cams  = bmesh_find(&s->ctx, "phone_cameras");
     s->ctx_phone_pcb   = bmesh_find(&s->ctx, "phone_board");
     s->ctx_phone_chips = bmesh_find(&s->ctx, "phone_chips");
     s->ctx_wheel_tire  = bmesh_find(&s->ctx, "wheel_tire");
     s->ctx_wheel_rim   = bmesh_find(&s->ctx, "wheel_rim");
+    s->ctx_wheel_brake = bmesh_find(&s->ctx, "wheel_brake");
+    s->ctx_wheel_caliper = bmesh_find(&s->ctx, "wheel_caliper");
 
     MeshData m;
-    mesh_init(&m); mesh_gen_sphere(&m, 1.0f, 12, 8); s->m_sphere = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    mesh_init(&m); mesh_gen_sphere(&m, 1.0f, 18, 12); s->m_sphere = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
     mesh_init(&m); mesh_gen_box(&m, 1.0f, 1.0f, 1.0f); s->m_box = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
-    mesh_init(&m); mesh_gen_cylinder(&m, 1.0f, 1.0f, 1.0f, 20, 0, 0.0f, 2.0f * (float)M_PI); s->m_cyl = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
-    mesh_init(&m); mesh_gen_cone(&m, 1.0f, 1.0f, 18); s->m_cone = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
-    mesh_init(&m); mesh_gen_torus(&m, 1.0f, 0.07f, 32, 10); s->m_torus = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    mesh_init(&m); mesh_gen_cylinder(&m, 1.0f, 1.0f, 1.0f, 24, 0, 0.0f, 2.0f * (float)M_PI); s->m_cyl = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    mesh_init(&m); mesh_gen_cone(&m, 1.0f, 1.0f, 22); s->m_cone = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
+    mesh_init(&m); mesh_gen_torus(&m, 1.0f, 0.065f, 36, 12); s->m_torus = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
     mesh_init(&m); mesh_gen_plane(&m, 1.0f, 1.0f); s->m_plane = vk_engine_upload_mesh(vk, &m); mesh_free(&m);
 
     printf("Loaded 5 Blender .bmesh packs (%d+%d+%d+%d+%d = %d parts) + 6 primitives, total_dur=%.2fs\n",
@@ -166,8 +183,17 @@ void spk_draw_prim(VkEngine *vk, int mesh_id, Mat4 model, Vec4 col, Vec4 emis, V
     p.baseColor = col;
     p.emissive = emis;
     p.matParams = matp;
-    int trans = (col.w < 0.99f || matp.z > 0.5f) ? 1 : 0;
+    int trans = (col.w < 0.99f || matp.z > 0.5f || matp.z < -2.5f) ? 1 : 0;
     vk_engine_draw_mesh(vk, mesh_id, &p, trans);
+}
+
+void spk_draw_studio_floor(VkEngine *vk, const SpkScene *s, float y_pos) {
+    // Seamless infinite cyclorama studio floor (matParams.z = -2.0 triggers pbr.frag radial horizon fog fade!)
+    Mat4 fm = mat4_mul(mat4_translate(v3(0, y_pos, 0)), mat4_scale(v3(28.0f, 1.0f, 28.0f)));
+    spk_draw_prim(vk, s->m_plane, fm, v4(0.028f, 0.042f, 0.082f, 1.0f), v4(0, 0, 0, 0), v4(0.72f, 0.06f, -2.0f, 0.0f));
+    // Soft center studio contact shadow grounding hero models onto the cyclorama!
+    Mat4 sm = mat4_mul(mat4_translate(v3(0, y_pos + 0.004f, 0)), mat4_scale(v3(9.0f, 1.0f, 9.0f)));
+    spk_draw_prim(vk, s->m_plane, sm, v4(0.008f, 0.014f, 0.032f, 0.62f), v4(0.0f, 0.0f, 0.0f, 3.6f), v4(0.9f, 0.0f, -3.0f, 1.0f));
 }
 
 static Mat4 align_y_to_dir(Vec3 pos, Vec3 dir, float sx, float sy, float sz) {
@@ -242,12 +268,16 @@ void spk_draw_speaker_driver(VkEngine *vk, const SpkScene *s, Mat4 base_xf, int 
     int isr = cutaway ? s->drv_surr_cut  : s->drv_surr;
     int idc = cutaway ? s->drv_dust_cut  : s->drv_dust;
     int ibo = cutaway ? s->drv_bolts_cut : s->drv_bolts;
+    int itm = cutaway ? s->drv_term_cut  : s->drv_term;
+    int itn = cutaway ? s->drv_tinsel_cut: s->drv_tinsel;
 
     bmesh_draw_part(vk, &s->drv, ip,  mat4_mul(base_xf, mat4_translate(v3(0, -1.35f * explode, 0))), 1.0f);
     bmesh_draw_part(vk, &s->drv, im,  mat4_mul(base_xf, mat4_translate(v3(0, -0.85f * explode, 0))), 1.0f);
     bmesh_draw_part(vk, &s->drv, it,  mat4_mul(base_xf, mat4_translate(v3(0, -0.35f * explode, 0))), 1.0f);
     bmesh_draw_part(vk, &s->drv, ib,  mat4_mul(base_xf, mat4_translate(v3(0,  0.10f * explode, 0))), 1.0f);
     bmesh_draw_part(vk, &s->drv, ibo, mat4_mul(base_xf, mat4_translate(v3(0,  0.22f * explode, 0))), 1.0f);
+    if (itm >= 0) bmesh_draw_part(vk, &s->drv, itm, mat4_mul(base_xf, mat4_translate(v3(0, 0.10f * explode, 0))), 1.0f);
+    if (itn >= 0) bmesh_draw_part(vk, &s->drv, itn, mat4_mul(base_xf, mat4_translate(v3(0, excursion * 0.45f + 0.55f * explode, 0))), 1.0f);
 
     if (cutaway || explode > 0.01f) {
         Mat4 m_coil = mat4_mul(base_xf, mat4_translate(v3(0, excursion + 0.55f * explode, 0)));
@@ -267,16 +297,31 @@ void spk_draw_speaker_driver(VkEngine *vk, const SpkScene *s, Mat4 base_xf, int 
     bmesh_draw_part(vk, &s->drv, idc, mat4_mul(base_xf, mat4_translate(v3(0, excursion + 2.25f * explode, 0))), 1.0f);
 }
 
+void spk_draw_audio_pcb(VkEngine *vk, const SpkScene *s, Mat4 pcb_xf, float die_lift) {
+    for (int k = 3; k < 14; k++) {
+        if (k == 8 && die_lift > 0.001f) {
+            bmesh_draw_part(vk, &s->elec, k, mat4_mul(pcb_xf, mat4_translate(v3(0, die_lift, 0))), 1.0f);
+        } else {
+            bmesh_draw_part(vk, &s->elec, k, pcb_xf, 1.0f);
+        }
+    }
+    if (s->elec_ferrite >= 0) bmesh_draw_part(vk, &s->elec, s->elec_ferrite, pcb_xf, 1.0f);
+    if (s->elec_conns >= 0)   bmesh_draw_part(vk, &s->elec, s->elec_conns, pcb_xf, 1.0f);
+    if (s->elec_smd >= 0)     bmesh_draw_part(vk, &s->elec, s->elec_smd, pcb_xf, 1.0f);
+}
+
 void spk_draw_full_headphones(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float open_right, float excursion) {
-    // Draw full sculpted headband, yokes, and left earcup
+    // Draw full sculpted headband, inner cushion, curved non-clipping yokes, and left earcup
     bmesh_draw_part(vk, &s->ctx, s->ctx_hp_band, base_xf, 1.0f);
+    if (s->ctx_hp_cushion >= 0) bmesh_draw_part(vk, &s->ctx, s->ctx_hp_cushion, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_hp_yokes, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_hp_lshell, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_hp_lpad, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_hp_lring, base_xf, 1.0f);
 
-    // Right earcup pad stays on yoke, while outer shell + glowing ring slide outward (+X) & fade when opening!
+    // Right earcup pad + internal acoustic baffle stay on yoke, while outer shell + trim ring slide outward (+X) & fade!
     bmesh_draw_part(vk, &s->ctx, s->ctx_hp_rpad, base_xf, 1.0f);
+    if (s->ctx_hp_rbaffle >= 0) bmesh_draw_part(vk, &s->ctx, s->ctx_hp_rbaffle, base_xf, 1.0f);
     float shell_alpha = clampf(1.0f - open_right * 0.82f, 0.0f, 1.0f);
     Mat4 open_xf = mat4_mul(base_xf, mat4_mul(mat4_translate(v3(open_right * 1.45f, open_right * 0.15f, 0.0f)),
                                               mat4_rotate_z(-open_right * 0.35f)));
@@ -285,8 +330,7 @@ void spk_draw_full_headphones(VkEngine *vk, const SpkScene *s, Mat4 base_xf, flo
         bmesh_draw_part(vk, &s->ctx, s->ctx_hp_rring, open_xf, shell_alpha);
     }
 
-    // Real Blender electrodynamic speaker driver mounted RIGHT INSIDE the right earcup (facing -X inward)!
-    // When open_right > 0.05, reveal the driver pumping inside the headphone!
+    // Real Blender electrodynamic speaker driver mounted RIGHT INSIDE the right earcup baffle (facing -X inward)!
     if (open_right > 0.05f) {
         Mat4 drv_xf = mat4_mul(base_xf, mat4_mul(mat4_translate(v3(1.12f, -0.45f, 0.0f)),
                                mat4_mul(mat4_rotate_z((float)M_PI * 0.5f), mat4_scale(v3(0.32f, 0.32f, 0.32f)))));
@@ -295,15 +339,17 @@ void spk_draw_full_headphones(VkEngine *vk, const SpkScene *s, Mat4 base_xf, flo
 }
 
 void spk_draw_laptop(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float open_deck, float ram_glow) {
-    // Base aluminum chassis, hinged screen lid, motherboard, CPU/Codec chips, gold traces
+    // Base aluminum chassis, hinged screen lid + dark glass + 3D DAW UI, motherboard, cooling heatpipe & chips
     bmesh_draw_part(vk, &s->ctx, s->ctx_lap_base, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_lap_lid, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_lap_scr, base_xf, 1.0f);
+    if (s->ctx_lap_scr_ui >= 0) bmesh_draw_part(vk, &s->ctx, s->ctx_lap_scr_ui, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_lap_mobo, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_lap_chips, base_xf, 1.0f);
+    if (s->ctx_lap_cooling >= 0) bmesh_draw_part(vk, &s->ctx, s->ctx_lap_cooling, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_lap_traces, base_xf, 1.0f);
 
-    // Seated RAM DIMM module installed flat inside the laptop's motherboard slot (z = +0.52 in Vulkan!)
+    // Seated DDR5 RAM DIMM module installed flat inside the laptop's motherboard slot (z = +0.52 in Vulkan!)
     Mat4 ram_xf = mat4_mul(base_xf, mat4_mul(mat4_translate(v3(0.10f, 0.165f, 0.52f)),
                            mat4_mul(mat4_rotate_x(-(float)M_PI * 0.5f), mat4_scale(v3(0.48f, 0.48f, 0.48f)))));
     bmesh_draw_part(vk, &s->elec, 0, ram_xf, 1.0f); // ram_pcb
@@ -330,6 +376,8 @@ void spk_draw_smartphone(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float cu
     bmesh_draw_part(vk, &s->ctx, s->ctx_phone_pcb, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_phone_chips, base_xf, 1.0f);
     bmesh_draw_part(vk, &s->ctx, s->ctx_phone_scr, base_xf, 1.0f);
+    if (s->ctx_phone_scr_ui >= 0) bmesh_draw_part(vk, &s->ctx, s->ctx_phone_scr_ui, base_xf, 1.0f);
+    if (s->ctx_phone_cams >= 0)   bmesh_draw_part(vk, &s->ctx, s->ctx_phone_cams, base_xf, body_a);
     bmesh_draw_part(vk, &s->ctx, s->ctx_phone_body, base_xf, body_a);
 }
 
@@ -352,8 +400,7 @@ void spk_add_callout(SpkHudState *hud, Mat4 viewProj, int W, int H,
 }
 
 static void draw_studio_floor(VkEngine *vk, const SpkScene *s, float y_pos) {
-    Mat4 fm = mat4_mul(mat4_translate(v3(0, y_pos, 0)), mat4_scale(v3(36.0f, 1.0f, 36.0f)));
-    spk_draw_prim(vk, s->m_plane, fm, v4(0.03f, 0.045f, 0.085f, 1.0f), v4(0, 0, 0, 0), v4(0.28f, 0.35f, 0.0f, 0.0f));
+    spk_draw_studio_floor(vk, s, y_pos);
 }
 
 // ============================================================================
@@ -600,7 +647,7 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             spk_draw_laptop(vk, s, lap_xf, 1.0f, 1.0f);
 
             Mat4 pcb_xf = mat4_mul(mat4_translate(v3(-1.3f, -1.25f, 0.0f)), mat4_scale(v3(0.52f, 0.52f, 0.52f)));
-            for (int k = 3; k < 14; k++) bmesh_draw_part(vk, &s->elec, k, pcb_xf, 1.0f);
+            spk_draw_audio_pcb(vk, s, pcb_xf, 0.0f);
 
             float exc = 0.20f * sinf(sec * 6.0f);
             Mat4 spk_xf = mat4_mul(mat4_translate(v3(1.55f, 0.0f, 0.0f)),
@@ -791,10 +838,13 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         // Blender 5-spoke Alloy Car Wheel rising when "roue de voiture qui tourne à l'envers" is explained!
         if (alias_t > 0.05f) {
             float strobe_step = floorf(sec * 9.0f) * (-0.42f);
-            Mat4 wh_xf = mat4_mul(mat4_translate(v3(-2.75f, -0.30f + 0.55f * alias_t, 0.45f)),
-                                  mat4_mul(mat4_rotate_z(strobe_step), mat4_scale(v3(0.84f * alias_t, 0.84f * alias_t, 0.84f * alias_t))));
+            Mat4 wh_base = mat4_mul(mat4_translate(v3(-2.75f, -0.30f + 0.55f * alias_t, 0.45f)),
+                                    mat4_scale(v3(0.84f * alias_t, 0.84f * alias_t, 0.84f * alias_t)));
+            Mat4 wh_xf = mat4_mul(wh_base, mat4_rotate_z(strobe_step));
             bmesh_draw_part(vk, &s->ctx, s->ctx_wheel_tire, wh_xf, 1.0f);
             bmesh_draw_part(vk, &s->ctx, s->ctx_wheel_rim, wh_xf, 1.0f);
+            if (s->ctx_wheel_brake >= 0)   bmesh_draw_part(vk, &s->ctx, s->ctx_wheel_brake, wh_xf, 1.0f);
+            if (s->ctx_wheel_caliper >= 0) bmesh_draw_part(vk, &s->ctx, s->ctx_wheel_caliper, wh_base, 1.0f);
             spk_add_callout(hud, vp, W, H, v3(-2.75f, 0.88f, 0.45f), 420, 230, "Effet stroboscopique (Aliasing !)", THEME_CORAL, alias_t);
         }
 
@@ -1012,15 +1062,8 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             : "Mythe brisé : le filtre de reconstruction gomme tout effet d'escalier !";
 
         Mat4 pcb_xf = mat4_mul(mat4_translate(v3(-0.6f, -0.35f, 0.0f)), mat4_scale(v3(0.95f, 0.95f, 0.95f)));
-        for (int k = 3; k < 14; k++) {
-            if (sc_idx == 11 && k == 8) {
-                // Elevate & glow the silicon DAC die when explaining inside the DAC!
-                float lift = 0.25f * smoothstepf(1.0f, 3.0f, lt);
-                bmesh_draw_part(vk, &s->elec, k, mat4_mul(pcb_xf, mat4_translate(v3(0, lift, 0))), 1.0f);
-            } else {
-                bmesh_draw_part(vk, &s->elec, k, pcb_xf, 1.0f);
-            }
-        }
+        float die_lift = (sc_idx == 11) ? 0.25f * smoothstepf(1.0f, 3.0f, lt) : 0.0f;
+        spk_draw_audio_pcb(vk, s, pcb_xf, die_lift);
 
         // Pulsing quartz glow ring on SC10
         float q_pulse = 0.5f + 0.5f * sinf(sec * 18.0f);
@@ -1067,7 +1110,7 @@ void spk_render_sw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
             : "Transistors ON/OFF à 400 kHz + filtre bobine-condensateur (LC)";
 
         Mat4 pcb_xf = mat4_mul(mat4_translate(v3(-0.6f, -0.40f, 0.0f)), mat4_scale(v3(0.95f, 0.95f, 0.95f)));
-        for (int k = 3; k < 14; k++) bmesh_draw_part(vk, &s->elec, k, pcb_xf, 1.0f);
+        spk_draw_audio_pcb(vk, s, pcb_xf, 0.0f);
 
         if (sc_idx == 12) {
             // Small blue 1V input wave on left -> Giant gold amplified wave on right + rising orange heat particles!

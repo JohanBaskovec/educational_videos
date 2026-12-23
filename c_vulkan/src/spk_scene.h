@@ -44,15 +44,21 @@ typedef struct {
     int drv_surr, drv_surr_cut;
     int drv_dust, drv_dust_cut;
     int drv_bolts, drv_bolts_cut;
+    int drv_term, drv_term_cut;
+    int drv_tinsel, drv_tinsel_cut;
+
+    // Cached extra part indices in studio_monitor.bmesh & electronics_pack.bmesh
+    int mon_hw;
+    int elec_ferrite, elec_conns, elec_smd;
 
     // Cached part indices in context_pack.bmesh
-    int ctx_hp_band, ctx_hp_yokes;
+    int ctx_hp_band, ctx_hp_cushion, ctx_hp_yokes;
     int ctx_hp_lshell, ctx_hp_lpad, ctx_hp_lring;
-    int ctx_hp_rshell, ctx_hp_rpad, ctx_hp_rring;
-    int ctx_lap_base, ctx_lap_deck, ctx_lap_keys, ctx_lap_lid, ctx_lap_scr;
-    int ctx_lap_mobo, ctx_lap_chips, ctx_lap_traces;
-    int ctx_phone_body, ctx_phone_scr, ctx_phone_pcb, ctx_phone_chips;
-    int ctx_wheel_tire, ctx_wheel_rim;
+    int ctx_hp_rshell, ctx_hp_rpad, ctx_hp_rring, ctx_hp_rbaffle;
+    int ctx_lap_base, ctx_lap_deck, ctx_lap_keys, ctx_lap_lid, ctx_lap_scr, ctx_lap_scr_ui;
+    int ctx_lap_mobo, ctx_lap_chips, ctx_lap_cooling, ctx_lap_traces;
+    int ctx_phone_body, ctx_phone_scr, ctx_phone_scr_ui, ctx_phone_cams, ctx_phone_pcb, ctx_phone_chips;
+    int ctx_wheel_tire, ctx_wheel_rim, ctx_wheel_brake, ctx_wheel_caliper;
 
     // Shared procedural primitives for particles, 3D waves, arrows, rings
     int m_sphere;
@@ -81,11 +87,13 @@ void spk_scene_render_frame(SpkScene *s, VkEngine *vk, SpkHudCairo *hud, float s
 
 // Shared drawing helpers (implemented in spk_scenes_sw.c)
 void spk_draw_prim(VkEngine *vk, int mesh_id, Mat4 model, Vec4 col, Vec4 emis, Vec4 matp);
+void spk_draw_studio_floor(VkEngine *vk, const SpkScene *s, float y_pos);
 void spk_draw_arrow(VkEngine *vk, const SpkScene *s, Vec3 from, Vec3 to, float rad, Vec4 col, float emis_i);
 void spk_draw_wave_3d(VkEngine *vk, const SpkScene *s, Vec3 origin, float len, float amp, float freq,
                       float phase, int count, float rad, Vec4 col, float emis_i, int mode, float param);
 void spk_draw_speaker_driver(VkEngine *vk, const SpkScene *s, Mat4 base_xf, int cutaway,
                              float excursion, float explode, float highlight_coil);
+void spk_draw_audio_pcb(VkEngine *vk, const SpkScene *s, Mat4 pcb_xf, float die_lift);
 void spk_draw_full_headphones(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float open_right, float excursion);
 void spk_draw_laptop(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float open_deck, float ram_glow);
 void spk_draw_smartphone(VkEngine *vk, const SpkScene *s, Mat4 base_xf, float cutaway_back);

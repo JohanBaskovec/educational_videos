@@ -18,8 +18,7 @@ static float in_span_frac(SpkTimeSpan sp, float sec, int *active) {
 }
 
 static void draw_studio_floor(VkEngine *vk, const SpkScene *s, float y_pos) {
-    Mat4 fm = mat4_mul(mat4_translate(v3(0, y_pos, 0)), mat4_scale(v3(36.0f, 1.0f, 36.0f)));
-    spk_draw_prim(vk, s->m_plane, fm, v4(0.03f, 0.045f, 0.085f, 1.0f), v4(0, 0, 0, 0), v4(0.28f, 0.35f, 0.0f, 0.0f));
+    spk_draw_studio_floor(vk, s, y_pos);
 }
 
 // ============================================================================
@@ -213,6 +212,7 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
         bmesh_draw_part(vk, &s->mon, 1, mon_xf, 1.0f);
         bmesh_draw_part(vk, &s->mon, 2, mon_xf, 0.36f);
         for (int k = 3; k <= 10; k++) bmesh_draw_part(vk, &s->mon, k, mon_xf, 1.0f);
+        if (s->mon_hw >= 0) bmesh_draw_part(vk, &s->mon, s->mon_hw, mon_xf, 1.0f);
 
         float w_exc = woofer_active ? 0.22f * sinf(sec * 5.2f) : 0.0f;
         Mat4 woof_xf = mat4_mul(mon_xf, mat4_mul(mat4_translate(v3(0.0f, -0.22f, -1.06f)),
@@ -628,7 +628,7 @@ void spk_render_hw_scene(const SpkScene *s, VkEngine *vk, SpkHudState *hud,
 
         // 2) Audio DAC + Class-D PCB at x = -1.2
         Mat4 pcb_xf = mat4_mul(mat4_translate(v3(-1.2f, -0.35f, 0.0f)), mat4_scale(v3(0.62f, 0.62f, 0.62f)));
-        for (int k = 3; k < 14; k++) bmesh_draw_part(vk, &s->elec, k, pcb_xf, 1.0f);
+        spk_draw_audio_pcb(vk, s, pcb_xf, 0.0f);
 
         // 3) Cutaway Blender Speaker Driver at x = +2.3
         float exc = 0.20f * sinf(sec * 5.0f);
