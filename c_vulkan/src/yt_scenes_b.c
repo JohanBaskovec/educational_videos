@@ -20,11 +20,11 @@ void yt_scenes_b_prepass(YtScene *ys, YtSceneId sid, float t, float lt, float du
     switch (sid) {
         case YT_OUTLET_GFCI: {
             if (lt < cues->gfci_part) {
-                float fault = smoothstepf(9.0f, 10.5f, lt);
+                float fault = smoothstepf(cues->gfci_fault, cues->gfci_fault + 1.2f, lt);
                 *lpos = v3(1.8f, 0.1f, 0.8f);
                 *lint = 5.0f + fault * 14.0f;
             } else {
-                float trip = smoothstepf(cues->gfci_part + 12.8f, cues->gfci_part + 13.5f, lt);
+                float trip = smoothstepf(cues->gfci_part + cues->gfci_trip - 0.1f, cues->gfci_part + cues->gfci_trip + 0.5f, lt);
                 *lpos = v3(0.0f, 0.4f, 1.2f);
                 *lint = 10.0f * (1.0f - 0.65f * trip);
             }
@@ -32,8 +32,8 @@ void yt_scenes_b_prepass(YtScene *ys, YtSceneId sid, float t, float lt, float du
         }
         case YT_CAPACITOR: {
             float flash = (lt >= cues->cap_flash) ? expf(-(lt - cues->cap_flash) * 1.15f) : 0.0f;
-            *lpos = v3(3.15f, 0.45f, 0.6f);
-            *lint = 5.0f + flash * 32.0f;
+            *lpos = v3(2.05f, 0.35f, 0.6f);
+            *lint = 5.0f + flash * 26.0f;
             break;
         }
         case YT_DIODE: {
@@ -64,7 +64,7 @@ void yt_scenes_b_prepass(YtScene *ys, YtSceneId sid, float t, float lt, float du
             *lint = 14.0f;
             break;
         case YT_GENERATOR: {
-            float mag_v = fabsf(sinf(t * 2.8f));
+            float mag_v = fabsf(cosf(t * 2.8f));
             *lpos = v3(2.85f, 0.65f, 0.6f);
             *lint = 8.0f + mag_v * 18.0f;
             break;
@@ -120,50 +120,57 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
 
         if (lt < cues->gfci_part) {
             float p_op = call_op * (1.0f - smoothstepf(cues->gfci_part - 0.8f, cues->gfci_part - 0.05f, lt));
-            float fault = smoothstepf(9.2f, 10.6f, lt);
-            float ground_ok = smoothstepf(14.5f, 16.0f, lt);
+            float fault = smoothstepf(cues->gfci_fault, cues->gfci_fault + 1.2f, lt);
+            float ground_ok = smoothstepf(cues->gfci_ground, cues->gfci_ground + 1.2f, lt);
 
-            yt_draw_contact_shadow(vk, ys, gm, -2.85f, -2.25f, -0.15f, 1.45f, 0.42f);
+            yt_draw_contact_shadow(vk, ys, gm, -2.85f, -2.25f, -0.06f, 1.45f, 0.42f);
             yt_draw_contact_shadow(vk, ys, gm,  2.55f, -2.25f,  0.00f, 1.75f, 0.48f);
 
             // Left: Beveled Wall Outlet Faceplate + Recessed Socket Well
-            Mat4 om = m4_mul(gm, m4_trs(v3(-2.85f, 0.10f, -0.20f), v3(0, 0.24f, 0), v3(1, 1, 1)));
-            PbrPush plate = sc_make_pbr(m4_mul(om, m4_trs(v3(0, 0, 0), v3(0, 0, 0), v3(1.92f, 2.52f, 0.24f))),
+            Mat4 om = m4_mul(gm, m4_trs(v3(-2.85f, 0.10f, -0.06f), v3(0, 0.18f, 0), v3(1, 1, 1)));
+            PbrPush plate = sc_make_pbr(m4_mul(om, m4_trs(v3(0, 0, 0), v3(0, 0, 0), v3(1.92f, 2.52f, 0.28f))),
                                         v4(0.84f, 0.87f, 0.91f, 1.0f), v4(0, 0, 0, 0), 0.52f, 0.08f, 0, 0);
-            PbrPush well  = sc_make_pbr(m4_mul(om, m4_trs(v3(0, 0.05f, 0.10f), v3(PI_F * 0.5f, 0, 0), v3(0.72f, 0.14f, 0.72f))),
+            PbrPush well  = sc_make_pbr(m4_mul(om, m4_trs(v3(0, 0.05f, 0.12f), v3(PI_F * 0.5f, 0, 0), v3(0.72f, 0.14f, 0.72f))),
                                         v4(0.20f, 0.24f, 0.30f, 1.0f), v4(0, 0, 0, 0), 0.62f, 0.12f, 0, 0);
-            PbrPush rim   = sc_make_pbr(m4_mul(om, m4_trs(v3(0, 0.05f, 0.13f), v3(0, 0, 0), v3(0.74f, 0.74f, 0.74f))),
+            PbrPush rim   = sc_make_pbr(m4_mul(om, m4_trs(v3(0, 0.05f, 0.15f), v3(0, 0, 0), v3(0.74f, 0.74f, 0.74f))),
                                         v4(0.68f, 0.72f, 0.78f, 1.0f), v4(0, 0, 0, 0), 0.35f, 0.45f, 0, 0);
             vk_engine_draw_mesh(vk, ys->m_bevel_box, &plate, 0);
             vk_engine_draw_mesh(vk, sc->m_cyl_closed, &well, 0);
             vk_engine_draw_mesh(vk, sc->m_torus_ring, &rim, 0);
             if (g_yt_lang_fr) {
-                // Familiar European Type-E socket: Left Neutral (cyan), Right Phase (coral), Top protruding brass Earth pin (green glow)!
-                PbrPush h_neu = sc_make_pbr(m4_mul(om, m4_trs(v3(-0.34f, 0.05f, 0.17f), v3(PI_F * 0.5f, 0, 0), v3(0.13f, 0.10f, 0.13f))),
+                // Authentic French Type-E (NF C 15-100): Left Neutral (cyan), Right Phase (coral), TOP protruding brass Earth pin (green glow)!
+                PbrPush h_neu = sc_make_pbr(m4_mul(om, m4_trs(v3(-0.34f, -0.02f, 0.19f), v3(PI_F * 0.5f, 0, 0), v3(0.13f, 0.10f, 0.13f))),
                                             v4(0.08f, 0.12f, 0.16f, 1.0f), v4(0.22f, 0.74f, 0.97f, 1.3f), 0.25f, 0.2f, 0, 0);
-                PbrPush h_hot = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.34f, 0.05f, 0.17f), v3(PI_F * 0.5f, 0, 0), v3(0.13f, 0.10f, 0.13f))),
+                PbrPush h_hot = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.34f, -0.02f, 0.19f), v3(PI_F * 0.5f, 0, 0), v3(0.13f, 0.10f, 0.13f))),
                                             v4(0.14f, 0.08f, 0.10f, 1.0f), v4(0.98f, 0.34f, 0.42f, 1.5f), 0.25f, 0.2f, 0, 0);
-                PbrPush p_gnd = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.00f, -0.34f, 0.24f), v3(PI_F * 0.5f, 0, 0), v3(0.09f, 0.28f, 0.09f))),
+                PbrPush p_gnd = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.00f,  0.38f, 0.26f), v3(PI_F * 0.5f, 0, 0), v3(0.09f, 0.30f, 0.09f))),
                                             v4(0.86f, 0.72f, 0.28f, 1.0f), v4(0.29f, 0.90f, 0.52f, 0.9f + ground_ok * 1.8f), 0.20f, 0.90f, 0, 0);
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &h_neu, 0);
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &h_hot, 0);
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &p_gnd, 0);
             } else {
-                PbrPush s_hot = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.30f, 0.22f, 0.17f), v3(0, 0, 0), v3(0.12f, 0.44f, 0.10f))),
+                PbrPush s_hot = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.30f, 0.22f, 0.19f), v3(0, 0, 0), v3(0.12f, 0.44f, 0.10f))),
                                             v4(0.12f, 0.08f, 0.10f, 1.0f), v4(0.98f, 0.36f, 0.44f, 1.4f), 0.2f, 0.2f, 0, 0);
-                PbrPush s_neu = sc_make_pbr(m4_mul(om, m4_trs(v3(-0.30f, 0.22f, 0.17f), v3(0, 0, 0), v3(0.12f, 0.54f, 0.10f))),
+                PbrPush s_neu = sc_make_pbr(m4_mul(om, m4_trs(v3(-0.30f, 0.22f, 0.19f), v3(0, 0, 0), v3(0.12f, 0.54f, 0.10f))),
                                             v4(0.08f, 0.12f, 0.16f, 1.0f), v4(0.22f, 0.74f, 0.97f, 1.2f), 0.2f, 0.2f, 0, 0);
-                PbrPush s_gnd = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.00f, -0.34f, 0.17f), v3(PI_F * 0.5f, 0, 0), v3(0.17f, 0.10f, 0.17f))),
+                PbrPush s_gnd = sc_make_pbr(m4_mul(om, m4_trs(v3( 0.00f, -0.34f, 0.19f), v3(PI_F * 0.5f, 0, 0), v3(0.17f, 0.10f, 0.17f))),
                                             v4(0.08f, 0.16f, 0.10f, 1.0f), v4(0.29f, 0.87f, 0.50f, 1.6f + ground_ok * 1.4f), 0.2f, 0.2f, 0, 0);
                 vk_engine_draw_mesh(vk, sc->m_box, &s_hot, 0);
                 vk_engine_draw_mesh(vk, sc->m_box, &s_neu, 0);
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &s_gnd, 0);
             }
 
-            // Sleek Terminal Collar on right edge of outlet faceplate + 3 Insulated Conductors running cleanly into Toaster
-            PbrPush plug_s = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.90f, 0.06f, -0.02f), v3(0, 0, 0), v3(0.30f, 1.08f, 0.32f))),
-                                         v4(0.24f, 0.28f, 0.36f, 1.0f), v4(0, 0, 0, 0), 0.42f, 0.35f, 0, 0);
+            // Molded 3-Conductor Strain-Relief Junction Block seated flush on outlet right housing + 3 Insulated Conductors
+            PbrPush plug_s = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.90f, 0.06f, -0.06f), v3(0, 0.10f, 0), v3(0.36f, 1.12f, 0.44f))),
+                                         v4(0.18f, 0.22f, 0.29f, 1.0f), v4(0, 0, 0, 0), 0.42f, 0.35f, 0, 0);
             vk_engine_draw_mesh(vk, ys->m_bevel_box, &plug_s, 0);
+            const float grom_y[3] = { 0.44f, 0.08f, -0.32f };
+            const float grom_z[3] = { 0.04f, 0.14f,  0.05f };
+            for (int g = 0; g < 3; g++) {
+                PbrPush boot = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.70f, grom_y[g], grom_z[g]), v3(0, 0, PI_F * 0.5f), v3(0.11f, 0.16f, 0.11f))),
+                                           v4(0.14f, 0.17f, 0.22f, 1.0f), v4(0, 0, 0, 0), 0.48f, 0.25f, 0, 0);
+                vk_engine_draw_mesh(vk, sc->m_cyl_closed, &boot, 0);
+            }
 
             PbrPush w_hot = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.18f, 0.44f, 0.04f), v3(0, 0, PI_F * 0.5f), v3(0.068f, 3.55f, 0.068f))),
                                         v4(0.92f, 0.30f, 0.36f, 1.0f), v4(0.95f, 0.25f, 0.32f, 0.65f + fault * 1.2f), 0.28f, 0.35f, 0, 0);
@@ -242,11 +249,12 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             // PART B: GFCI / RCD Magnetic Toroid Sense Ring!
             float ltb = lt - cues->gfci_part;
             float b_op = smoothstepf(0.0f, 0.7f, ltb) * (1.0f - smoothstepf(dur - 0.55f, dur - 0.10f, lt));
-            float leak = smoothstepf(6.8f, 7.8f, ltb);
-            int tripped = (ltb >= 13.0f);
+            float leak = smoothstepf(cues->gfci_leak, cues->gfci_leak + 1.0f, ltb);
+            float trip_t = cues->gfci_trip;
+            int tripped = (ltb >= trip_t);
 
             yt_draw_contact_shadow(vk, ys, gm,  0.0f, -2.25f, 0.0f, 1.85f, 0.42f);
-            yt_draw_contact_shadow(vk, ys, gm, -3.1f, -2.25f, -0.15f, 1.25f, 0.42f);
+            yt_draw_contact_shadow(vk, ys, gm, -2.35f, -2.25f, -0.25f, 1.35f, 0.42f);
 
             // Realistic Dark Ferrite Toroidal Sense Core wrapped with 12 Prominent Copper Sense Windings!
             Vec4 t_col = tripped ? v4(0.24f, 0.90f, 0.50f, 1.0f) : (leak > 0.2f ? v4(0.98f, 0.30f, 0.32f, 1.0f) : v4(0.92f, 0.68f, 0.20f, 1.0f));
@@ -263,26 +271,37 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
                 vk_engine_draw_mesh(vk, sc->m_torus_ring, &cw, 0);
             }
 
-            // Outgoing Live wire (top) and Returning Neutral wire (bottom) passing straight through toroid!
-            PbrPush live_w = sc_make_pbr(m4_mul(gm, m4_trs(v3(0.0f, 0.52f, 0), v3(0, 0, PI_F * 0.5f), v3(0.09f, 7.6f, 0.09f))),
-                                         v4(0.92f, 0.34f, 0.40f, 1.0f), v4(0.95f, 0.30f, 0.36f, tripped ? 0.15f : 0.65f), 0.25f, 0.6f, 0, 0);
+            // Outgoing Live wire SPLIT cleanly at the relay switch (-2.72 .. -1.92) so tripping exposes a real open air gap!
+            PbrPush live_l = sc_make_pbr(m4_mul(gm, m4_trs(v3(-3.26f, 0.52f, 0), v3(0, 0, PI_F * 0.5f), v3(0.09f, 1.08f, 0.09f))),
+                                         v4(0.92f, 0.34f, 0.40f, 1.0f), v4(0.95f, 0.30f, 0.36f, 0.65f), 0.25f, 0.6f, 0, 0);
+            PbrPush live_r = sc_make_pbr(m4_mul(gm, m4_trs(v3( 0.94f, 0.52f, 0), v3(0, 0, PI_F * 0.5f), v3(0.09f, 5.72f, 0.09f))),
+                                         v4(0.92f, 0.34f, 0.40f, 1.0f), v4(0.95f, 0.30f, 0.36f, tripped ? 0.12f : 0.65f), 0.25f, 0.6f, 0, 0);
             PbrPush neut_w = sc_make_pbr(m4_mul(gm, m4_trs(v3(0.0f, -0.22f, 0), v3(0, 0, PI_F * 0.5f), v3(0.09f, 7.6f, 0.09f))),
-                                         v4(0.22f, 0.72f, 0.96f, 1.0f), v4(0.18f, 0.68f, 0.94f, tripped ? 0.15f : 0.55f), 0.25f, 0.6f, 0, 0);
-            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &live_w, 0);
+                                         v4(0.22f, 0.72f, 0.96f, 1.0f), v4(0.18f, 0.68f, 0.94f, tripped ? 0.12f : 0.55f), 0.25f, 0.6f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &live_l, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &live_r, 0);
             vk_engine_draw_mesh(vk, sc->m_cyl_closed, &neut_w, 0);
 
-            // Mechanical GFCI Trip Relay Switch on Left (beveled housing + LED + brass blade)!
-            float sw_ang = tripped ? 0.62f : 0.0f;
-            PbrPush relay_box = sc_make_pbr(m4_mul(gm, m4_trs(v3(-3.1f, 0.15f, -0.15f), v3(0, 0, 0), v3(1.18f, 1.50f, 0.68f))),
+            // Mechanical GFCI Trip Relay Switch Housing behind the open gap + Twin Brass Binding Posts + Pivoting Blade!
+            float sw_ang = tripped ? 0.68f : 0.0f;
+            PbrPush relay_box = sc_make_pbr(m4_mul(gm, m4_trs(v3(-2.35f, 0.15f, -0.34f), v3(0, 0, 0), v3(1.38f, 1.56f, 0.52f))),
                                             v4(0.16f, 0.22f, 0.30f, 1.0f), v4(tripped ? 0.22f : 0.06f, tripped ? 0.85f : 0.12f, tripped ? 0.42f : 0.22f, tripped ? 0.32f : 0.10f), 0.30f, 0.75f, 0, 0);
-            PbrPush r_led = sc_make_pbr(m4_mul(gm, m4_trs(v3(-3.1f, -0.24f, 0.21f), v3(0, 0, 0), v3(0.11f, 0.11f, 0.05f))),
+            PbrPush r_led = sc_make_pbr(m4_mul(gm, m4_trs(v3(-2.35f, -0.36f, -0.06f), v3(0, 0, 0), v3(0.11f, 0.11f, 0.05f))),
                                         tripped ? v4(0.26f, 0.98f, 0.54f, 1) : (leak > 0.2f ? v4(1.0f, 0.24f, 0.28f, 1) : v4(0.22f, 0.78f, 0.98f, 1)),
-                                        tripped ? v4(0.24f, 0.98f, 0.52f, 2.8f) : (leak > 0.2f ? v4(1.0f, 0.20f, 0.22f, 2.8f) : v4(0.20f, 0.75f, 0.98f, 1.8f)),
+                                        tripped ? v4(0.24f, 0.98f, 0.52f, 2.6f) : (leak > 0.2f ? v4(1.0f, 0.20f, 0.22f, 2.6f) : v4(0.20f, 0.75f, 0.98f, 1.8f)),
                                         0.18f, 0.10f, 0, 0);
-            PbrPush blade = sc_make_pbr(m4_mul(gm, m4_trs(v3(-2.6f, 0.52f, 0.22f), v3(0, 0, sw_ang), v3(0.90f, 0.10f, 0.12f))),
-                                        v4(0.95f, 0.78f, 0.25f, 1.0f), v4(0.95f, 0.78f, 0.25f, 0.5f), 0.2f, 0.9f, 0, 0);
+            PbrPush post_l = sc_make_pbr(m4_mul(gm, m4_trs(v3(-2.72f, 0.52f, 0.02f), v3(PI_F * 0.5f, 0, 0), v3(0.13f, 0.24f, 0.13f))),
+                                         v4(0.92f, 0.76f, 0.28f, 1.0f), v4(0.95f, 0.78f, 0.25f, 0.25f), 0.20f, 0.92f, 0, 0);
+            PbrPush post_r = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.92f, 0.52f, 0.02f), v3(PI_F * 0.5f, 0, 0), v3(0.13f, 0.24f, 0.13f))),
+                                         v4(0.92f, 0.76f, 0.28f, 1.0f), v4(0.95f, 0.78f, 0.25f, 0.25f), 0.20f, 0.92f, 0, 0);
+            Mat4 blade_m = m4_mul(gm, m4_mul(m4_trs(v3(-2.72f, 0.52f, 0.12f), v3(0, 0, sw_ang), v3(1, 1, 1)),
+                                             m4_trs(v3(0.42f, 0.0f, 0.0f), v3(0, 0, 0), v3(0.90f, 0.10f, 0.12f))));
+            PbrPush blade = sc_make_pbr(blade_m,
+                                        v4(0.95f, 0.78f, 0.25f, 1.0f), v4(0.95f, 0.78f, 0.25f, 0.55f), 0.2f, 0.92f, 0, 0);
             vk_engine_draw_mesh(vk, ys->m_bevel_box, &relay_box, 0);
             vk_engine_draw_mesh(vk, sc->m_sphere_hi, &r_led, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &post_l, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &post_r, 0);
             vk_engine_draw_mesh(vk, ys->m_bevel_box, &blade, 0);
 
             // Tiny leak branch dropping downward on right side when leak > 0
@@ -301,9 +320,9 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
                 vk_engine_draw_glow(vk, &mg);
             }
             // Crisp blue-white electrical snap arc right as the GFCI relay blade flips open (< 30 ms)!
-            if (tripped && ltb < 13.55f) {
-                float af = clampf(1.0f - (ltb - 13.0f) / 0.55f, 0.0f, 1.0f);
-                Vec3 ap = m4_mul_point(gm, v3(-2.18f, 0.56f, 0.26f));
+            if (tripped && ltb < trip_t + 0.55f) {
+                float af = clampf(1.0f - (ltb - trip_t) / 0.55f, 0.0f, 1.0f);
+                Vec3 ap = m4_mul_point(gm, v3(-1.92f, 0.56f, 0.18f));
                 GlowPush ag = { .centerAndSize = v4(ap.x, ap.y, ap.z, 1.45f * af),
                                 .colorInner = v4(0.90f, 0.98f, 1.0f, af),
                                 .colorOuter = v4(0.24f, 0.85f, 1.0f, 0.0f) };
@@ -312,8 +331,8 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
 
             // Flowing electrons (stop cleanly when tripped!)
             float spd = tripped ? 0.0f : 0.42f;
-            float flow_t = tripped ? 13.0f : ltb;
-            float e_op = tripped ? (0.30f * (1.0f - smoothstepf(13.0f, 13.5f, ltb))) : 0.95f;
+            float flow_t = tripped ? trip_t : ltb;
+            float e_op = tripped ? (0.30f * (1.0f - smoothstepf(trip_t, trip_t + 0.5f, ltb))) : 0.95f;
             if (e_op > 0.02f) {
                 for (int i = 0; i < 10; i++) {
                     float u1 = fmodf((float)i / 10.0f + flow_t * spd, 1.0f);
@@ -339,103 +358,127 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
                 yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(2.45f, -1.0f, 0)), 145.0f, 80.0f,
                                "Tiny 0.03A Leak Detected!", THEME_CORAL, b_op * leak);
             }
-            yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-3.1f, -0.55f, 0)), -120.0f, 120.0f,
+            yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-2.35f, -0.60f, 0)), -150.0f, 125.0f,
                            tripped ? "POWER CUT — HUMAN SAVED!" : "Instant Cutoff Relay",
                            tripped ? THEME_GREEN : THEME_CYAN, b_op);
         }
     }
 
     // =========================================================================
-    // 18. YT_CAPACITOR (31.42s) — Charge 0..21.28s, Flash Discharge @ 21.28s!
+    // 18. YT_CAPACITOR — True Split-Switch Capacitor Topology (No Short Across Gap!)
+    //     Left Plate (+, x=-0.42) connects at TOP via Switch 1 (Battery +) or Switch 2 (LED).
+    //     Right Plate (-, x=+0.42) connects at BOTTOM to common ground rail (Battery - <-> LED tip).
     // =========================================================================
     else if (sid == YT_CAPACITOR) {
         float cf = yt_get_cues()->cap_flash;
         int dis = (lt >= cf);
-        float chg = dis ? expf(-(lt - cf) * 0.85f) : clampf(lt / (cf - 0.5f), 0.0f, 1.0f);
-        float flash = dis ? fmaxf(expf(-(lt - cf) * 0.55f), 0.42f * (0.75f + 0.25f * sinf(t * 14.0f))) : 0.0f;
+        float chg = dis ? expf(-(lt - cf) * 1.40f) : clampf(lt / (cf - 0.5f), 0.0f, 1.0f);
+        float flash = dis ? fmaxf(expf(-(lt - cf) * 0.72f), 0.34f * (0.75f + 0.25f * sinf(t * 14.0f)) * expf(-(lt - cf) * 0.22f)) : 0.0f;
 
-        Mat4 gm = m4_trs(v3(0, -0.15f, 0), v3(0.11f, 0.05f * sinf(t * 0.45f), 0), v3(1.06f, 1.06f, 1.06f));
+        Mat4 gm = m4_trs(v3(0, -0.15f, 0), v3(0.11f, 0.05f * sinf(t * 0.45f), 0), v3(1.04f, 1.04f, 1.04f));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
-        yt_draw_contact_shadow(vk, ys, gm, -2.05f, -2.25f, 0.0f, 1.15f, 0.42f);
+        yt_draw_contact_shadow(vk, ys, gm, -2.15f, -2.25f, 0.0f, 1.15f, 0.42f);
         yt_draw_contact_shadow(vk, ys, gm,  0.00f, -2.25f, 0.0f, 1.45f, 0.45f);
-        yt_draw_contact_shadow(vk, ys, gm,  1.95f, -2.25f, 0.0f, 1.05f, 0.42f);
+        yt_draw_contact_shadow(vk, ys, gm,  2.05f, -2.25f, 0.0f, 1.05f, 0.42f);
 
-        // Left Battery + Right A19 Flash LED + Clean Zero-Loop Copper Plate Leads!
-        sc_draw_battery(vk, sc, m4_mul(gm, m4_trs(v3(-2.05f, -0.02f, 0), v3(0, 0.12f, 0), v3(0.68f, 0.68f, 0.68f))), 1.0f, t);
-        PbrPush w_tl = sc_make_pbr(gm, v4(0.88f, 0.48f, 0.22f, 1.0f), v4(0, 0, 0, 0), 0.24f, 0.88f, 0, 0);
-        vk_engine_draw_mesh(vk, ys->m_yt_cap_tl, &w_tl, 0);
-        vk_engine_draw_mesh(vk, ys->m_yt_cap_bl, &w_tl, 0);
-        vk_engine_draw_mesh(vk, ys->m_yt_cap_tr, &w_tl, 0);
-        vk_engine_draw_mesh(vk, ys->m_yt_cap_br, &w_tl, 0);
+        // Left Battery + True Split-Switch Copper Rails + T-Junction Solder Nodes!
+        sc_draw_battery(vk, sc, m4_mul(gm, m4_trs(v3(-2.15f, -0.02f, 0), v3(0, 0.12f, 0), v3(0.68f, 0.68f, 0.68f))), 1.0f, t);
+        PbrPush w_cu = sc_make_pbr(gm, v4(0.88f, 0.48f, 0.22f, 1.0f), v4(0, 0, 0, 0), 0.24f, 0.88f, 0, 0);
+        vk_engine_draw_mesh(vk, ys->m_yt_cap_tl1, &w_cu, 0);
+        vk_engine_draw_mesh(vk, ys->m_yt_cap_tl2, &w_cu, 0);
+        vk_engine_draw_mesh(vk, ys->m_yt_cap_tr1, &w_cu, 0);
+        vk_engine_draw_mesh(vk, ys->m_yt_cap_tr2, &w_cu, 0);
+        vk_engine_draw_mesh(vk, ys->m_yt_cap_bl,  &w_cu, 0);
+        vk_engine_draw_mesh(vk, ys->m_yt_cap_br,  &w_cu, 0);
 
-        // Switch 1 (Charging Left) & Switch 2 (Discharging Right) seated cleanly on top rails!
-        float sw1_ang = dis ? 0.45f : 0.0f;
-        float sw2_ang = dis ? 0.0f : 0.45f;
-        PbrPush sw1 = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.24f, 1.82f, 0.08f), v3(0, 0, sw1_ang), v3(0.68f, 0.09f, 0.12f))),
+        // Brass T-junction nodes at (-0.42, 1.82) and (+0.42, -1.78) + Switch Binding Posts!
+        const Vec3 jnodes[2] = { {-0.42f, 1.82f, 0.0f}, {0.42f, -1.78f, 0.0f} };
+        for (int j = 0; j < 2; j++) {
+            PbrPush jn = sc_make_pbr(m4_mul(gm, m4_trs(jnodes[j], v3(0, 0, 0), v3(0.14f, 0.14f, 0.14f))),
+                                     v4(0.92f, 0.72f, 0.26f, 1.0f), v4(0, 0, 0, 0), 0.20f, 0.92f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_sphere_hi, &jn, 0);
+        }
+        const float sw_px[4] = { -1.62f, -0.96f, 0.86f, 1.52f };
+        for (int p = 0; p < 4; p++) {
+            PbrPush sp = sc_make_pbr(m4_mul(gm, m4_trs(v3(sw_px[p], 1.82f, 0.02f), v3(PI_F * 0.5f, 0, 0), v3(0.11f, 0.16f, 0.11f))),
+                                     v4(0.94f, 0.76f, 0.28f, 1.0f), v4(0.94f, 0.76f, 0.24f, 0.18f), 0.20f, 0.92f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &sp, 0);
+        }
+
+        // Switch 1 (Charging Left) & Switch 2 (Discharging Right) pivoting from their left binding posts -> REAL open air gaps!
+        float sw1_ang = dis ? 0.58f : 0.0f;
+        float sw2_ang = dis ? 0.0f : 0.58f;
+        Mat4 sw1_m = m4_mul(gm, m4_mul(m4_trs(v3(-1.62f, 1.82f, 0.08f), v3(0, 0, sw1_ang), v3(1, 1, 1)),
+                                       m4_trs(v3(0.35f, 0.0f, 0.0f), v3(0, 0, 0), v3(0.74f, 0.09f, 0.12f))));
+        Mat4 sw2_m = m4_mul(gm, m4_mul(m4_trs(v3( 0.86f, 1.82f, 0.08f), v3(0, 0, sw2_ang), v3(1, 1, 1)),
+                                       m4_trs(v3(0.35f, 0.0f, 0.0f), v3(0, 0, 0), v3(0.74f, 0.09f, 0.12f))));
+        PbrPush sw1 = sc_make_pbr(sw1_m,
                                   v4(0.95f, 0.76f, 0.22f, 1.0f), v4(0.95f, 0.76f, 0.22f, !dis ? 0.65f : 0.15f), 0.20f, 0.92f, 0, 0);
-        PbrPush sw2 = sc_make_pbr(m4_mul(gm, m4_trs(v3( 1.18f, 1.82f, 0.08f), v3(0, 0, sw2_ang), v3(0.68f, 0.09f, 0.12f))),
+        PbrPush sw2 = sc_make_pbr(sw2_m,
                                   v4(0.95f, 0.76f, 0.22f, 1.0f), v4(0.95f, 0.76f, 0.22f,  dis ? 0.95f : 0.15f), 0.20f, 0.92f, 0, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &sw1, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &sw2, 0);
 
         // Twin Beveled Metallic Parallel Capacitor Plates (x = +-0.42) + edge polarity accents!
         PbrPush pl_l = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.42f, 0.0f, 0), v3(0, 0, 0), v3(0.16f, 2.08f, 1.12f))),
-                                   v4(0.84f, 0.48f, 0.26f, 1.0f), v4(0.98f, 0.30f, 0.38f, 0.15f + chg * 0.55f), 0.22f, 0.92f, 0, 0);
+                                   v4(0.84f, 0.48f, 0.26f, 1.0f), v4(0.98f, 0.30f, 0.38f, 0.12f + chg * 0.55f), 0.22f, 0.92f, 0, 0);
         PbrPush pl_r = sc_make_pbr(m4_mul(gm, m4_trs(v3( 0.42f, 0.0f, 0), v3(0, 0, 0), v3(0.16f, 2.08f, 1.12f))),
-                                   v4(0.72f, 0.80f, 0.88f, 1.0f), v4(0.18f, 0.72f, 0.98f, 0.15f + chg * 0.55f), 0.22f, 0.92f, 0, 0);
+                                   v4(0.72f, 0.80f, 0.88f, 1.0f), v4(0.18f, 0.72f, 0.98f, 0.12f + chg * 0.55f), 0.22f, 0.92f, 0, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &pl_l, 0);
         vk_engine_draw_mesh(vk, ys->m_bevel_box, &pl_r, 0);
         PbrPush st_l = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.33f, 0.0f, 0.55f), v3(0, 0, 0), v3(0.04f, 1.85f, 0.04f))),
-                                   v4(1.0f, 0.42f, 0.48f, 1.0f), v4(1.0f, 0.30f, 0.38f, 0.4f + chg * 1.8f), 0.2f, 0.1f, 0, 0);
+                                   v4(1.0f, 0.42f, 0.48f, 1.0f), v4(1.0f, 0.30f, 0.38f, 0.25f + chg * 1.8f), 0.2f, 0.1f, 0, 0);
         PbrPush st_r = sc_make_pbr(m4_mul(gm, m4_trs(v3( 0.33f, 0.0f, 0.55f), v3(0, 0, 0), v3(0.04f, 1.85f, 0.04f))),
-                                   v4(0.32f, 0.86f, 1.0f, 1.0f), v4(0.20f, 0.78f, 1.0f, 0.4f + chg * 1.8f), 0.2f, 0.1f, 0, 0);
+                                   v4(0.32f, 0.86f, 1.0f, 1.0f), v4(0.20f, 0.78f, 1.0f, 0.25f + chg * 1.8f), 0.2f, 0.1f, 0, 0);
         vk_engine_draw_mesh(vk, sc->m_box, &st_l, 0);
         vk_engine_draw_mesh(vk, sc->m_box, &st_r, 0);
 
         // Translucent Dielectric Glass Slab + Delicate Glowing Electric-Field Arrows (+ -> -)!
         PbrPush diel = sc_make_pbr(m4_mul(gm, m4_trs(v3(0.0f, 0.0f, 0), v3(0, 0, 0), v3(0.62f, 1.92f, 0.96f))),
-                                   v4(0.98f, 0.84f, 0.36f, 0.08f + chg * 0.16f), v4(0.98f, 0.75f, 0.18f, chg * 0.55f), 0.10f, 0.05f, 1.0f, 0);
+                                   v4(0.98f, 0.84f, 0.36f, 0.07f + chg * 0.16f), v4(0.98f, 0.75f, 0.18f, chg * 0.50f), 0.10f, 0.05f, 1.0f, 0);
         if (chg > 0.04f) {
             for (int r = -2; r <= 2; r++) {
                 float fy = r * 0.36f;
                 PbrPush sh = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.04f, fy, 0.0f), v3(0, 0, PI_F * 0.5f), v3(0.018f, 0.46f, 0.018f))),
-                                         v4(1.0f, 0.88f, 0.40f, 1.0f), v4(1.0f, 0.78f, 0.18f, chg * 2.4f), 0.2f, 0.1f, 0, 0);
+                                         v4(1.0f, 0.88f, 0.40f, 1.0f), v4(1.0f, 0.78f, 0.18f, chg * 2.2f), 0.2f, 0.1f, 0, 0);
                 PbrPush hd = sc_make_pbr(m4_mul(gm, m4_trs(v3( 0.22f, fy, 0.0f), v3(0, 0, -PI_F * 0.5f), v3(0.45f, 0.50f, 0.45f))),
-                                         v4(1.0f, 0.90f, 0.45f, 1.0f), v4(1.0f, 0.80f, 0.20f, chg * 2.6f), 0.2f, 0.1f, 0, 0);
+                                         v4(1.0f, 0.90f, 0.45f, 1.0f), v4(1.0f, 0.80f, 0.20f, chg * 2.4f), 0.2f, 0.1f, 0, 0);
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &sh, 0);
                 vk_engine_draw_mesh(vk, sc->m_cone, &hd, 0);
             }
         }
         vk_engine_draw_mesh(vk, sc->m_box, &diel, 1);
 
-        // Right Camera Flash LED seated directly at x=1.95!
-        yt_draw_led(vk, sc, m4_mul(gm, m4_trs(v3(1.95f, -0.05f, 0), v3(0, 0, 0), v3(1.05f, 1.05f, 1.05f))),
-                    flash * 2.4f, v3(1.0f, 0.98f, 0.88f), v3(0.35f, 0.92f, 1.0f));
+        // Right Camera Flash LED seated directly at x=2.05!
+        yt_draw_led(vk, sc, m4_mul(gm, m4_trs(v3(2.05f, -0.05f, 0), v3(0, 0, 0), v3(1.05f, 1.05f, 1.05f))),
+                    flash * 1.65f, v3(1.0f, 0.98f, 0.88f), v3(0.35f, 0.92f, 1.0f));
 
-        // Charge / Discharge electrons along BOTH top & bottom wires of the active loop at constant arc-length speed!
-        static const Vec3 e_chg_bot[4] = { {-2.05f, -0.92f, 0.08f}, {-2.05f, -1.78f, 0.08f}, {-0.42f, -1.78f, 0.08f}, {-0.42f, -1.02f, 0.08f} };
-        static const Vec3 e_chg_top[4] = { {-0.42f,  1.02f, 0.08f}, {-0.42f,  1.82f, 0.08f}, {-2.05f,  1.82f, 0.08f}, {-2.05f,  0.88f, 0.08f} };
-        static const Vec3 e_dis_top[4] = { { 0.42f,  1.02f, 0.08f}, { 0.42f,  1.82f, 0.08f}, { 1.95f,  1.82f, 0.08f}, { 1.95f,  0.50f, 0.08f} };
-        static const Vec3 e_dis_bot[4] = { { 1.95f, -0.78f, 0.08f}, { 1.95f, -1.78f, 0.08f}, { 0.42f, -1.78f, 0.08f}, { 0.42f, -1.02f, 0.08f} };
+        // Physically exact electron flow: ZERO electrons cross the dielectric!
+        // Charging: Battery (-) -> Right Plate (-), while electrons leave Left Plate (+) -> Switch 1 -> Battery (+).
+        // Discharging: Right Plate (-) -> bottom rail -> LED -> top rail -> Switch 2 -> Left Plate (+).
+        static const Vec3 e_chg_bot[4] = { {-2.15f, -0.88f, 0.09f}, {-2.15f, -1.78f, 0.09f}, { 0.42f, -1.78f, 0.09f}, { 0.42f, -1.04f, 0.09f} };
+        static const Vec3 e_chg_top[4] = { {-0.42f,  1.04f, 0.09f}, {-0.42f,  1.82f, 0.09f}, {-2.15f,  1.82f, 0.09f}, {-2.15f,  0.90f, 0.09f} };
+        static const Vec3 e_dis_bot[4] = { { 0.42f, -1.04f, 0.09f}, { 0.42f, -1.78f, 0.09f}, { 2.05f, -1.78f, 0.09f}, { 2.05f, -0.86f, 0.09f} };
+        static const Vec3 e_dis_top[5] = { { 2.28f, -0.62f, 0.09f}, { 2.56f, -0.62f, 0.09f}, { 2.56f,  1.82f, 0.09f}, {-0.42f,  1.82f, 0.09f}, {-0.42f,  1.04f, 0.09f} };
         if (!dis) {
             float op_c = 0.95f * (1.0f - chg * 0.50f);
             for (int i = 0; i < 7; i++) {
                 float u = fmodf((float)i / 7.0f + lt * 0.36f, 1.0f);
-                sc_draw_electron(vk, sc, gm, catmull_rom_eval_arclen(e_chg_bot, 4, u, 0), 0.80f, op_c);
-                sc_draw_electron(vk, sc, gm, catmull_rom_eval_arclen(e_chg_top, 4, u, 0), 0.80f, op_c);
+                sc_draw_electron(vk, sc, gm, poly_eval_arclen(e_chg_bot, 4, u, 0), 0.80f, op_c);
+                sc_draw_electron(vk, sc, gm, poly_eval_arclen(e_chg_top, 4, u, 0), 0.80f, op_c);
             }
         } else if (flash > 0.04f) {
             for (int i = 0; i < 8; i++) {
                 float u = fmodf((float)i / 8.0f + (lt - cf) * 1.45f, 1.0f);
-                sc_draw_electron_colored(vk, sc, gm, catmull_rom_eval_arclen(e_dis_top, 4, u, 0), 0.88f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
-                sc_draw_electron_colored(vk, sc, gm, catmull_rom_eval_arclen(e_dis_bot, 4, u, 0), 0.88f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
+                sc_draw_electron_colored(vk, sc, gm, poly_eval_arclen(e_dis_bot, 4, u, 0), 0.86f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
+                sc_draw_electron_colored(vk, sc, gm, poly_eval_arclen(e_dis_top, 5, u, 0), 0.86f, v3(1, 0.98f, 0.8f), v3(0.22f, 0.92f, 1.0f), flash);
             }
         }
 
         yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(0.0f, 1.05f, 0)), 0.0f, -195.0f,
                        dis ? "Dumping Stored Energy!" : "Electric Field Storing Charge Across Gap",
                        dis ? THEME_GOLD : THEME_CYAN, call_op);
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(1.95f, 0.55f, 0)), 180.0f, -95.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(2.05f, 0.55f, 0)), 180.0f, -95.0f,
                        dis ? "DAZZLING FLASH BURST!" : "Flash LED (Waiting)",
                        dis ? THEME_GREEN : THEME_GOLD, call_op);
     }
@@ -605,12 +648,12 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(0, 1.38f, 0)), 0.0f, -95.0f,
                            gate_on > 0.3f ? "GATE = ON (1) → Bridge Open!" : "GATE = OFF (0) → Blocked",
                            gate_on > 0.3f ? THEME_GOLD : THEME_CORAL, p_op);
-            yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-2.0f, -0.85f, 0)), -115.0f, 125.0f,
+            yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-2.0f, -1.05f, 0)), -165.0f, 155.0f,
                            "SOURCE", THEME_CYAN, p_op);
-            yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3( 2.0f, -0.85f, 0)), 115.0f, 125.0f,
+            yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3( 2.0f, -1.05f, 0)), 165.0f, 155.0f,
                            "DRAIN", THEME_CYAN, p_op);
         } else {
-            // PART B: 2 Sleek Silicon IC Transistors in Series -> Digital AND Gate!
+            // PART B: 2 Sleek Silicon IC Transistors in Series -> Digital AND Gate with Closed Return Rail!
             float ltb = lt - cues->trans_and;
             float b_op = smoothstepf(0.0f, 0.65f, ltb) * (1.0f - smoothstepf(dur - 0.50f, dur - 0.10f, lt));
             float ga = smoothstepf(2.6f, 3.3f, ltb);
@@ -621,10 +664,26 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             yt_draw_contact_shadow(vk, ys, gm,  0.95f, -2.25f, 0.0f, 1.35f, 0.42f);
             yt_draw_contact_shadow(vk, ys, gm,  3.15f, -2.25f, 0.0f, 1.05f, 0.40f);
 
-            // Main copper bus wire connecting Left Supply -> Transistor A -> Transistor B -> Right Output LED
-            PbrPush bus = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.15f, -0.05f, 0), v3(0, 0, PI_F * 0.5f), v3(0.09f, 6.8f, 0.09f))),
-                                      v4(0.88f, 0.50f, 0.24f, 1.0f), v4(0, 0, 0, 0), 0.24f, 0.90f, 0, 0);
+            // Main copper bus wire + closed bottom copper return rail (Supply -> Trans A -> Trans B -> LED -> Return!)
+            Vec4 cu = v4(0.88f, 0.50f, 0.24f, 1.0f);
+            PbrPush bus   = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.15f, -0.05f, 0), v3(0, 0, PI_F * 0.5f), v3(0.09f, 6.6f, 0.09f))),
+                                        cu, v4(0, 0, 0, 0), 0.24f, 0.90f, 0, 0);
+            PbrPush ret_r = sc_make_pbr(m4_mul(gm, m4_trs(v3( 3.15f, -1.02f, 0), v3(0, 0, 0), v3(0.075f, 0.90f, 0.075f))),
+                                        cu, v4(0, 0, 0, 0), 0.24f, 0.90f, 0, 0);
+            PbrPush ret_b = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.15f, -1.45f, 0), v3(0, 0, PI_F * 0.5f), v3(0.075f, 6.6f, 0.075f))),
+                                        cu, v4(0, 0, 0, 0), 0.24f, 0.90f, 0, 0);
+            PbrPush ret_l = sc_make_pbr(m4_mul(gm, m4_trs(v3(-3.45f, -0.75f, 0), v3(0, 0, 0), v3(0.075f, 1.40f, 0.075f))),
+                                        cu, v4(0, 0, 0, 0), 0.24f, 0.90f, 0, 0);
             vk_engine_draw_mesh(vk, sc->m_cyl_closed, &bus, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &ret_r, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &ret_b, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &ret_l, 0);
+            const Vec3 rcorn[3] = { {-3.45f, -0.05f, 0}, {-3.45f, -1.45f, 0}, {3.15f, -1.45f, 0} };
+            for (int c = 0; c < 3; c++) {
+                PbrPush cn = sc_make_pbr(m4_mul(gm, m4_trs(rcorn[c], v3(0, 0, 0), v3(0.095f, 0.095f, 0.095f))),
+                                         cu, v4(0, 0, 0, 0), 0.24f, 0.90f, 0, 0);
+                vk_engine_draw_mesh(vk, sc->m_sphere_hi, &cn, 0);
+            }
 
             const float tx[2] = {-1.55f, 0.95f};
             const float gv[2] = {ga, gb};
@@ -644,12 +703,17 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             }
 
             yt_draw_led(vk, sc, m4_mul(gm, m4_trs(v3(3.15f, 0.15f, 0), v3(0, 0, 0), v3(1.15f, 1.15f, 1.15f))),
-                        out_on * 1.85f, v3(0.65f, 1.0f, 0.78f), v3(0.24f, 0.95f, 0.52f));
+                        out_on * 1.45f, v3(0.65f, 1.0f, 0.78f), v3(0.24f, 0.95f, 0.52f));
 
             if (out_on > 0.15f) {
                 for (int i = 0; i < 14; i++) {
                     float x = lerpf(-3.35f, 2.85f, fmodf((float)i / 14.0f + ltb * 0.75f, 1.0f));
-                    sc_draw_electron_colored(vk, sc, gm, v3(x, -0.05f, 0.68f), 0.82f, v3(0.85f, 1.0f, 0.92f), v3(0.24f, 0.95f, 0.52f), out_on);
+                    sc_draw_electron_colored(vk, sc, gm, v3(x, -0.05f, 0.68f), 0.80f, v3(0.85f, 1.0f, 0.92f), v3(0.24f, 0.95f, 0.52f), out_on);
+                }
+                static const Vec3 ret_path[4] = { {3.15f, -0.65f, 0.08f}, {3.15f, -1.45f, 0.08f}, {-3.45f, -1.45f, 0.08f}, {-3.45f, -0.05f, 0.08f} };
+                for (int i = 0; i < 10; i++) {
+                    float u = fmodf((float)i / 10.0f + ltb * 0.45f, 1.0f);
+                    sc_draw_electron_colored(vk, sc, gm, poly_eval_arclen(ret_path, 4, u, 0), 0.72f, v3(0.85f, 1.0f, 0.92f), v3(0.24f, 0.95f, 0.52f), out_on);
                 }
             } else if (ga > 0.25f) {
                 // Input A = 1, Input B = 0 -> electrons pass Gate A and visibly pile up & stop at closed Gate B!
@@ -902,7 +966,7 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         yt_draw_contact_shadow(vk, ys, gm,  2.45f, -2.25f, 0.0f, 1.25f, 0.42f);
 
         float ang = t * 2.8f;
-        float flux_vel = fabsf(sinf(ang));
+        float flux_vel = fabsf(cosf(ang));
 
         // Sleek 8-Turn Gleaming Copper Solenoid Coil + Dark Steel Bobbin Mounting Cradle!
         Mat4 cm = m4_mul(gm, m4_trs(v3(-1.35f, 0.0f, 0), v3(0, 0, 0), v3(1, 1, 1)));
@@ -956,7 +1020,8 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         sc_draw_bulb_opaque(vk, sc, bm, heat, t, 0);
 
         // AC sloshing electrons inside the fine helical coil AND along BOTH copper bulb leads + filament!
-        float sl = 0.035f * cosf(ang);
+        // Velocity d(sl)/dt ~ cos(ang), peaking in phase with flux_vel = |dPhi/dt|!
+        float sl = 0.035f * sinf(ang);
         for (int i = 0; i < 16; i++) {
             float u = clampf((float)i / 16.0f + sl, 0.02f, 0.98f);
             sc_draw_electron(vk, sc, cm, eval_poly_b(ys->gen_fine_pts, 96, u), 0.72f, 0.95f);
@@ -987,17 +1052,48 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
 
         yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(cm, v3(0, 1.32f, 0)), -95.0f, -105.0f,
                        "Spinning Magnet Sweeps Coil", THEME_GOLD, call_op);
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(bm, v3(0, 0.95f, 0)), 110.0f, -95.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(bm, v3(0.25f, 1.35f, 0)), 195.0f, -125.0f,
                        "Naturally Generates AC!", THEME_CYAN, call_op);
     }
 
     // =========================================================================
-    // 24. YT_MOTOR (19.90s) — 3/4 Studio Hero Motor (C-Stator + Copper Rotor + Fan!)
+    // 24. YT_MOTOR (19.90s) — 3/4 Studio Hero Motor + DC Battery & Brush Leads!
     // =========================================================================
     else if (sid == YT_MOTOR) {
-        Mat4 gm = m4_trs(v3(0, -0.05f, 0), v3(0.18f, 0.32f + 0.08f * sinf(t * 0.45f), 0), v3(1.06f, 1.06f, 1.06f));
+        Mat4 gm = m4_trs(v3(0.45f, -0.05f, 0), v3(0.18f, 0.28f + 0.08f * sinf(t * 0.45f), 0), v3(1.04f, 1.04f, 1.04f));
         sc_draw_floor_grid(vk, sc, gm, -2.25f);
-        yt_draw_contact_shadow(vk, ys, gm, 0.0f, -2.25f, 0.0f, 2.85f, 0.48f);
+        yt_draw_contact_shadow(vk, ys, gm,  0.0f, -2.25f, 0.0f, 2.85f, 0.48f);
+        yt_draw_contact_shadow(vk, ys, gm, -3.35f, -2.25f, 0.72f, 1.05f, 0.42f);
+
+        // Left: Compact DC Battery powering the commutator brushes with visible copper leads & electrons!
+        sc_draw_battery(vk, sc, m4_mul(gm, m4_trs(v3(-3.35f, -0.78f, 0.72f), v3(0, 0.14f, 0), v3(0.58f, 0.58f, 0.58f))), 1.0f, t);
+        Vec4 cu_m = v4(0.88f, 0.48f, 0.22f, 1.0f);
+        // Lead 1 (+ terminal -> left brush at (-0.42, 0, 0.72)), routed cleanly below stator N-pole
+        PbrPush m_p1 = sc_make_pbr(m4_mul(gm, m4_trs(v3(-3.00f, -0.04f, 0.72f), v3(0, 0, PI_F * 0.5f), v3(0.06f, 0.70f, 0.06f))), cu_m, v4(0,0,0,0), 0.24f, 0.88f, 0, 0);
+        PbrPush m_p2 = sc_make_pbr(m4_mul(gm, m4_trs(v3(-2.65f, -0.61f, 0.72f), v3(0, 0, 0),           v3(0.06f, 1.14f, 0.06f))), cu_m, v4(0,0,0,0), 0.24f, 0.88f, 0, 0);
+        PbrPush m_p3 = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.535f,-1.18f, 0.72f), v3(0, 0, PI_F * 0.5f), v3(0.06f, 2.23f, 0.06f))), cu_m, v4(0,0,0,0), 0.24f, 0.88f, 0, 0);
+        PbrPush m_p4 = sc_make_pbr(m4_mul(gm, m4_trs(v3(-0.42f, -0.63f, 0.72f), v3(0, 0, 0),           v3(0.06f, 1.10f, 0.06f))), cu_m, v4(0,0,0,0), 0.24f, 0.88f, 0, 0);
+        // Lead 2 (- terminal -> right brush at (+0.42, 0, 0.72)), routed cleanly along lower front rail
+        PbrPush m_n1 = sc_make_pbr(m4_mul(gm, m4_trs(v3(-1.465f,-1.52f, 0.72f), v3(0, 0, PI_F * 0.5f), v3(0.06f, 3.77f, 0.06f))), cu_m, v4(0,0,0,0), 0.24f, 0.88f, 0, 0);
+        PbrPush m_n2 = sc_make_pbr(m4_mul(gm, m4_trs(v3( 0.42f, -0.80f, 0.72f), v3(0, 0, 0),           v3(0.06f, 1.44f, 0.06f))), cu_m, v4(0,0,0,0), 0.24f, 0.88f, 0, 0);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &m_p1, 0);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &m_p2, 0);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &m_p3, 0);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &m_p4, 0);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &m_n1, 0);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &m_n2, 0);
+        const Vec3 m_elbows[4] = { {-2.65f, -0.04f, 0.72f}, {-2.65f, -1.18f, 0.72f}, {-0.42f, -1.18f, 0.72f}, {0.42f, -1.52f, 0.72f} };
+        for (int e = 0; e < 4; e++) {
+            PbrPush eb = sc_make_pbr(m4_mul(gm, m4_trs(m_elbows[e], v3(0,0,0), v3(0.075f, 0.075f, 0.075f))), cu_m, v4(0,0,0,0), 0.24f, 0.88f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_sphere_hi, &eb, 0);
+        }
+        static const Vec3 mot_in[3]  = { {-3.35f, -1.52f, 0.78f}, { 0.42f, -1.52f, 0.78f}, { 0.42f, -0.10f, 0.78f} };
+        static const Vec3 mot_out[5] = { {-0.42f, -0.10f, 0.78f}, {-0.42f, -1.18f, 0.78f}, {-2.65f, -1.18f, 0.78f}, {-2.65f, -0.04f, 0.78f}, {-3.35f, -0.04f, 0.78f} };
+        for (int i = 0; i < 6; i++) {
+            float u = fmodf((float)i / 6.0f + lt * 0.48f, 1.0f);
+            sc_draw_electron(vk, sc, gm, poly_eval_arclen(mot_in,  3, u, 0), 0.62f, 0.92f);
+            sc_draw_electron(vk, sc, gm, poly_eval_arclen(mot_out, 5, u, 0), 0.62f, 0.92f);
+        }
 
         // Curved C-Shaped North (Red) & South (Blue) Stator Magnet Shoes encircling the rotor!
         PbrPush sn = sc_make_pbr(gm, v4(0.88f, 0.20f, 0.26f, 1.0f), v4(0.92f, 0.20f, 0.28f, 0.20f), 0.28f, 0.48f, 0, 0);
@@ -1070,7 +1166,7 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         st->split.right_sub = "Same 1,000W · 10,000× LESS HEAT!";
         st->split.right_theme = THEME_CYAN;
 
-        st->formula_banner = "P_loss = I² × R   →   100× Less Current = 10,000× LESS HEAT!";
+        st->formula_banner = "Heat Loss = I² × R   →   100× Less Current = 10,000× LESS HEAT!";
         st->formula_opacity = smoothstepf(9.0f, 10.2f, lt) * (1.0f - smoothstepf(dur - 0.6f, dur - 0.1f, lt));
         st->formula_theme = THEME_GOLD;
 
@@ -1258,12 +1354,13 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         st->scope.badge = "NO RETURN WIRE NEEDED";
         st->scope.formula = "Phase A + Phase B + Phase C = 0  (Self-Balancing!)";
 
-        Mat4 gm = m4_trs(v3(-2.35f, -0.35f, 0), v3(0.12f, 0.08f, 0), v3(0.86f, 0.86f, 0.86f));
+        Mat4 gm = m4_trs(v3(-2.35f, -0.35f, 0), v3(0.12f, 0.08f, 0), v3(0.84f, 0.84f, 0.84f));
         sc_draw_floor_grid(vk, sc, gm, -1.65f);
         yt_draw_contact_shadow(vk, ys, gm, -3.35f, -1.65f, 0.0f, 1.05f, 0.45f);
-        yt_draw_contact_shadow(vk, ys, gm, -1.05f, -1.65f, 0.0f, 1.05f, 0.42f);
-        yt_draw_contact_shadow(vk, ys, gm,  1.25f, -1.65f, 0.0f, 1.05f, 0.42f);
-        yt_draw_contact_shadow(vk, ys, gm,  2.85f, -1.65f, 0.0f, 1.25f, 0.48f);
+        yt_draw_contact_shadow(vk, ys, gm, -1.15f, -1.65f, 0.0f, 1.05f, 0.42f);
+        yt_draw_contact_shadow(vk, ys, gm,  1.05f, -1.65f, 0.0f, 1.05f, 0.42f);
+        yt_draw_contact_shadow(vk, ys, gm,  2.08f, -1.65f, 0.0f, 0.90f, 0.46f);
+        yt_draw_contact_shadow(vk, ys, gm,  3.16f, -1.65f, 0.0f, 1.15f, 0.48f);
 
         // Left: Sleek Modern 3-Blade Wind Turbine (pedestal, tower, nacelle, spinner, tapered airfoil blades!)
         PbrPush ped = sc_make_pbr(m4_mul(gm, m4_trs(v3(-3.35f, -1.56f, 0), v3(0, 0, 0), v3(0.36f, 0.18f, 0.36f))),
@@ -1286,14 +1383,14 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
         }
 
         // Center: Two 4-Leg Steel Lattice Transmission Pylons
-        yt_draw_lattice_pylon(vk, sc, m4_mul(gm, m4_trs(v3(-1.05f, -0.25f, 0), v3(0, 0, 0), v3(1.0f, 1.0f, 1.0f))));
-        yt_draw_lattice_pylon(vk, sc, m4_mul(gm, m4_trs(v3( 1.25f, -0.25f, 0), v3(0, 0, 0), v3(1.0f, 1.0f, 1.0f))));
+        yt_draw_lattice_pylon(vk, sc, m4_mul(gm, m4_trs(v3(-1.15f, -0.25f, 0), v3(0, 0, 0), v3(1.0f, 1.0f, 1.0f))));
+        yt_draw_lattice_pylon(vk, sc, m4_mul(gm, m4_trs(v3( 1.05f, -0.25f, 0), v3(0, 0, 0), v3(1.0f, 1.0f, 1.0f))));
 
-        // 3 Realistic Sagging Catenary Phase Lines + Porcelain Pylon Insulators + House Roof Mast!
+        // 3 Realistic Sagging Catenary Phase Lines + Porcelain Pylon Insulators -> Neighborhood Step-Down Transformer!
         const float py[3] = {1.12f, 0.72f, 0.72f};
         const float pz[3] = {0.00f, 0.45f, -0.45f};
         const Vec3 pcol[3] = { v3(0.98f, 0.44f, 0.52f), v3(0.98f, 0.75f, 0.14f), v3(0.22f, 0.74f, 0.97f) };
-        const float pyl_x[2] = { -1.05f, 1.25f };
+        const float pyl_x[2] = { -1.15f, 1.05f };
         for (int pi = 0; pi < 2; pi++) {
             for (int p = 0; p < 3; p++) {
                 PbrPush ins = sc_make_pbr(m4_mul(gm, m4_trs(v3(pyl_x[pi], py[p] + 0.06f, pz[p]), v3(0, 0, 0), v3(0.065f, 0.14f, 0.065f))),
@@ -1301,22 +1398,48 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
                 vk_engine_draw_mesh(vk, sc->m_cyl_closed, &ins, 0);
             }
         }
-        // Small rooftop service weatherhead mast receiving the 3-phase drop on the house
-        PbrPush rmast = sc_make_pbr(m4_mul(gm, m4_trs(v3(2.68f, -0.34f, 0.0f), v3(0, 0, 0), v3(0.045f, 0.40f, 0.045f))),
-                                    v4(0.55f, 0.62f, 0.70f, 1.0f), v4(0, 0, 0, 0), 0.28f, 0.88f, 0, 0);
-        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &rmast, 0);
+        // Pad-Mounted Neighborhood Step-Down Transformer (x = +2.08) with 3 Ceramic HV Bushings + Cooling Fins!
+        PbrPush t_pad = sc_make_pbr(m4_mul(gm, m4_trs(v3(2.08f, -1.58f, 0.0f), v3(0, 0, 0), v3(0.76f, 0.14f, 0.78f))),
+                                    v4(0.42f, 0.46f, 0.52f, 1.0f), v4(0, 0, 0, 0), 0.78f, 0.10f, 0, 0);
+        PbrPush t_box = sc_make_pbr(m4_mul(gm, m4_trs(v3(2.08f, -1.10f, 0.0f), v3(0, 0, 0), v3(0.62f, 0.82f, 0.64f))),
+                                    v4(0.22f, 0.36f, 0.30f, 1.0f), v4(0.95f, 0.74f, 0.16f, 0.08f), 0.36f, 0.72f, 0, 0);
+        PbrPush t_badge = sc_make_pbr(m4_mul(gm, m4_trs(v3(2.08f, -1.04f, 0.33f), v3(0, 0, 0), v3(0.20f, 0.20f, 0.02f))),
+                                      v4(0.98f, 0.78f, 0.18f, 1.0f), v4(0.98f, 0.72f, 0.12f, 0.65f), 0.25f, 0.20f, 0, 0);
+        vk_engine_draw_mesh(vk, ys->m_bevel_box, &t_pad, 0);
+        vk_engine_draw_mesh(vk, ys->m_bevel_box, &t_box, 0);
+        vk_engine_draw_mesh(vk, sc->m_box, &t_badge, 0);
+        for (int f = -1; f <= 1; f++) {
+            PbrPush fin = sc_make_pbr(m4_mul(gm, m4_trs(v3(2.08f, -1.10f + f * 0.20f, 0.0f), v3(0, 0, 0), v3(0.70f, 0.06f, 0.50f))),
+                                      v4(0.18f, 0.28f, 0.24f, 1.0f), v4(0, 0, 0, 0), 0.34f, 0.78f, 0, 0);
+            vk_engine_draw_mesh(vk, ys->m_bevel_box, &fin, 0);
+        }
+        for (int p = 0; p < 3; p++) {
+            PbrPush bush = sc_make_pbr(m4_mul(gm, m4_trs(v3(2.08f, -0.58f, pz[p] * 0.36f), v3(0, 0, 0), v3(0.052f, 0.22f, 0.052f))),
+                                       v4(0.86f, 0.90f, 0.96f, 1.0f), v4(0, 0, 0, 0), 0.18f, 0.14f, 0, 0);
+            vk_engine_draw_mesh(vk, sc->m_cyl_closed, &bush, 0);
+        }
+        // Safe Low-Voltage Service Feed from Neighborhood Transformer -> Home!
+        PbrPush lv_feed = sc_make_pbr(m4_mul(gm, m4_trs(v3(2.60f, -1.04f, 0.0f), v3(0, 0, PI_F * 0.5f), v3(0.045f, 0.56f, 0.045f))),
+                                      v4(0.24f, 0.88f, 0.52f, 1.0f), v4(0.22f, 0.92f, 0.50f, 0.70f), 0.26f, 0.55f, 0, 0);
+        vk_engine_draw_mesh(vk, sc->m_cyl_closed, &lv_feed, 0);
+        for (int k = 0; k < 2; k++) {
+            float lu = fmodf((float)k / 2.0f + t * 0.55f, 1.0f);
+            sc_draw_electron_colored(vk, sc, gm, v3(lerpf(2.38f, 2.86f, lu), -1.04f, 0.07f), 0.48f,
+                                     v3(0.86f, 1.0f, 0.90f), v3(0.24f, 0.94f, 0.52f), 0.95f);
+        }
+
         for (int p = 0; p < 3; p++) {
             PbrPush ln = sc_make_pbr(gm, v4(pcol[p].x, pcol[p].y, pcol[p].z, 1.0f),
                                      v4(pcol[p].x, pcol[p].y, pcol[p].z, 0.62f), 0.26f, 0.65f, 0, 0);
             vk_engine_draw_mesh(vk, ys->m_yt_3ph_line[p], &ln, 0);
             const Vec3 cat[7] = {
-                {-3.15f, py[p] + 0.14f, pz[p] * 0.45f},
-                {-2.10f, py[p] - 0.18f, pz[p] * 0.85f},
-                {-1.05f, py[p],         pz[p]},
-                { 0.10f, py[p] - 0.24f, pz[p]},
-                { 1.25f, py[p],         pz[p]},
-                { 2.02f, py[p] - 0.34f, pz[p] * 0.55f},
-                { 2.68f, -0.18f,        pz[p] * 0.18f},
+                {-3.35f, py[p] + 0.14f, pz[p] * 0.45f},
+                {-2.25f, py[p] - 0.18f, pz[p] * 0.85f},
+                {-1.15f, py[p],         pz[p]},
+                {-0.05f, py[p] - 0.24f, pz[p]},
+                { 1.05f, py[p],         pz[p]},
+                { 1.62f, py[p] - 0.48f, pz[p] * 0.55f},
+                { 2.08f, -0.48f,        pz[p] * 0.36f},
             };
             for (int i = 0; i < 6; i++) {
                 float u = fmodf((float)i / 6.0f + t * 0.35f + (float)p * 0.333f, 1.0f);
@@ -1324,11 +1447,13 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             }
         }
 
-        // Right: Charming Architectural Neighborhood Home (overhanging gable roof, chimney, lit windows, door!)
-        yt_draw_house(vk, ys, m4_mul(gm, m4_trs(v3(2.85f, -1.06f, 0), v3(0, -0.22f, 0), v3(0.96f, 0.96f, 0.96f))), 1.0f);
+        // Right: Charming Architectural Neighborhood Home (fed by safe low voltage from the transformer!)
+        yt_draw_house(vk, ys, m4_mul(gm, m4_trs(v3(3.16f, -1.10f, 0), v3(0, -0.22f, 0), v3(0.86f, 0.86f, 0.86f))), 1.0f);
 
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(0.10f, 1.35f, 0)), 0.0f, -95.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-0.05f, 1.35f, 0)), 0.0f, -95.0f,
                        "3-Cable High-Voltage Line", THEME_CYAN, call_op);
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(2.08f, -1.35f, 0)), -55.0f, 145.0f,
+                       "Neighborhood Transformer", THEME_GOLD, call_op);
     }
 
     // =========================================================================
@@ -1442,9 +1567,9 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
             sc_draw_electron_colored(vk, sc, gm, v3(x, -0.35f, 0.15f), 0.68f, v3(1, 0.96f, 0.7f), v3(0.98f, 0.76f, 0.16f), 0.88f);
         }
 
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-0.62f, -0.45f, 0)), -165.0f, 115.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-0.62f, -0.45f, 0)), -265.0f, 120.0f,
                        "Foot 1: 10,000V", THEME_GOLD, call_op);
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-0.30f, -0.45f, 0)), 145.0f, 115.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-0.30f, -0.45f, 0)), 255.0f, 120.0f,
                        "Foot 2: 10,000V → 0V Difference!", THEME_GREEN, call_op);
         yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(3.15f, 0.85f, 0)), -210.0f, -95.0f,
                        "Grounded Pole (0V)", THEME_CORAL, call_op);
@@ -1553,7 +1678,7 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
 
         yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(-1.45f, 0.75f, 0)), -60.0f, -110.0f,
                        "Photons Knock Electrons Free!", THEME_GOLD, call_op);
-        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(1.85f, -1.25f, 0)), 15.0f, 115.0f,
+        yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(1.85f, -1.25f, 0)), -95.0f, 135.0f,
                        "Inverter (DC → AC)", THEME_GREEN, call_op);
         yt_add_callout(st, vp, vk->width, vk->height, m4_mul_point(gm, v3(3.65f, -0.40f, 0)), 35.0f, -135.0f,
                        "Clean Power to Your Home", THEME_CYAN, call_op);
@@ -1563,7 +1688,9 @@ void yt_scenes_b_render(YtScene *ys, VkEngine *vk, YtHudState *st, Mat4 vp, YtSc
     // 30. YT_RECAP_4 (23.33s) — Calm Ambient Luminous Electrons + 2×2 Recap Cards!
     // =========================================================================
     else if (sid == YT_RECAP_4) {
+        const YtCueTimes *cues = yt_get_cues();
         st->summary_local_t = lt;
+        for (int i = 0; i < 4; i++) st->recap_card_t[i] = cues->recap_t[i];
         Mat4 gm = m4_trs(v3(0, 0, -1.2f), v3(0.08f, t * 0.08f, 0), v3(1, 1, 1));
         for (int i = 0; i < 18; i++) {
             float a = (float)i * (2.0f * PI_F / 18.0f) + t * 0.18f;

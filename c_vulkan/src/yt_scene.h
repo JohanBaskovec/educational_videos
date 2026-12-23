@@ -86,7 +86,10 @@ typedef struct {
     int m_war_wire_l;         // Straight thick cable for War of Currents
     int m_solar_wire;         // Solar panel external DC loop
     Vec3 solar_loop_pts[8];
-    int m_yt_cap_tl, m_yt_cap_bl, m_yt_cap_tr, m_yt_cap_br; // Clean zero-loop capacitor leads
+    int m_yt_cap_tl1, m_yt_cap_tl2; // Split top-left capacitor charge wire (real switch 1 gap!)
+    int m_yt_cap_tr1, m_yt_cap_tr2; // Split top-right capacitor discharge wire (real switch 2 gap!)
+    int m_yt_cap_bl, m_yt_cap_br;   // Common bottom ground rail (Battery - <-> Right Plate <-> LED -)
+    int m_ohm_low_2;                // True 2-battery series bottom wire for YT_OHMS_LAW
     int m_yt_3ph_line[3];     // Sagging catenary 3-phase high-voltage lines
     int m_tr_pri_coil;        // Precision-fitted 4-turn transformer primary coil (x=-1.55)
     int m_tr_sec_coil;        // Precision-fitted 12-turn transformer secondary coil (x=+1.55)
@@ -119,10 +122,27 @@ extern int g_yt_lang_fr;
 #define YT_TR(en, fr) (g_yt_lang_fr ? (fr) : (en))
 
 typedef struct {
+    float hook_snail;
+    float static_strike;
     float batt_recharge;
+    float water_high_start;
+    float water_narrow;
+    float volt_stack;
+    float ohm_2v;
+    float ohm_2r;
+    float switch_open;
+    float switch_close;
     float series_reveal;
+    float series_q_dur;
     float parallel_reveal;
+    float parallel_q_dur;
+    float short_drop;
+    float fuse_snap;
+    float gfci_fault;
+    float gfci_ground;
     float gfci_part;
+    float gfci_leak;
+    float gfci_trip;
     float cap_flash;
     float diode_flip;
     float trans_on;
@@ -130,6 +150,7 @@ typedef struct {
     float scope_step1;
     float scope_step2;
     float scope_step3;
+    float recap_t[4];
 } YtCueTimes;
 
 // Scene table & lifecycle

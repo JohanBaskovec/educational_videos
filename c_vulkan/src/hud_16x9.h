@@ -45,6 +45,7 @@ typedef struct {
 
     // Optional Quiz Countdown pill (top-center below headline)
     float quiz_secs;
+    float quiz_total_secs;
     float quiz_opacity;
     const char *quiz_prompt;
 
@@ -64,6 +65,7 @@ typedef struct {
 
     // Finale 2x2 Widescreen Recap Cards (>= 0 activates)
     float summary_local_t;
+    float recap_card_t[4];
     int lang_fr;
 } YtHudState;
 
