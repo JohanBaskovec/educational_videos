@@ -1,0 +1,56 @@
+{
+  "total_dur": 138.0,
+  "sample_rate": 24000,
+  "voice": "fr-fr-tutor-6",
+  "model": "gemini-3.8-flash-tts",
+  "segments": {
+    "demo_sc01a_paradox": {
+      "start": 0.0,
+      "dur": 11.44,
+      "end": 11.44,
+      "gap_after": 0.45,
+      "gap_start": 11.44,
+      "gap_end": 11.89
+    },
+    "demo_sc01b_reveal": {
+      "start": 11.89,
+      "dur": 27.54,
+      "end": 39.43,
+      "gap_after": 0.55,
+      "gap_start": 39.43,
+      "gap_end": 39.98
+    },
+    "demo_sc01c_air_light": {
+      "start": 39.98,
+      "dur": 23.02,
+      "end": 63.0,
+      "gap_after": 0.65,
+      "gap_start": 63.0,
+      "gap_end": 63.65
+    },
+    "demo_sc02_acorn_cutaway": {
+      "start": 63.65,
+      "dur": 25.01,
+      "end": 88.66,
+      "gap_after": 0.5,
+      "gap_start": 88.66,
+      "gap_end": 89.16
+    },
+    "demo_sc03_osmosis": {
+      "start": 89.16,
+      "dur": 22.51,
+      "end": 111.67,
+      "gap_after": 0.5,
+      "gap_start": 111.67,
+      "gap_end": 112.17
+    },
+    "demo_sc04_statoliths": {
+      "start": 112.17,
+      "dur": 24.93,
+      "end": 137.1,
+      "gap_after": 0.9,
+      "gap_start": 137.1,
+      "gap_end": 138.0
+    }
+  }
+}

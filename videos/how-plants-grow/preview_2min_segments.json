@@ -1,0 +1,44 @@
+{
+  "title": "Comment poussent vraiment les plantes ? — Aperçu 2 minutes",
+  "language": "fr",
+  "tts_model": "gemini-3.8-flash-tts",
+  "tts_voice": "fr-fr-tutor-6",
+  "segments": [
+    {
+      "id": "demo_sc01a_paradox",
+      "scene": "SC01A",
+      "gap_after_sec": 0.45,
+      "text": "Prenez un simple gland de chêne. Il pèse cinq grammes et tient au creux de votre main. Plantez-le dans un bac contenant exactement cent kilos de terre, et arrosez-le pendant des années."
+    },
+    {
+      "id": "demo_sc01b_reveal",
+      "scene": "SC01B",
+      "gap_after_sec": 0.55,
+      "text": "Peu à peu, un tronc massif s'élève, des branches s'étendent, des milliers de feuilles s'ouvrent au soleil. Votre chêne pèse désormais plusieurs centaines de kilos. Maintenant, pesez à nouveau la terre du bac. Logiquement, l'arbre a dû la manger pour grandir… Et pourtant, la balance affiche toujours quatre-vingt-dix-neuf kilos et neuf cents grammes. La terre n'a presque rien perdu ! Un savant du dix-septième siècle, Jean-Baptiste Van Helmont, a vraiment mené cette expérience."
+    },
+    {
+      "id": "demo_sc01c_air_light",
+      "scene": "SC01C",
+      "gap_after_sec": 0.65,
+      "text": "Alors d'où viennent les tonnes de bois d'un chêne ? Plus de quatre-vingt-dix pour cent de sa matière solide ne vient pas du sol… mais de l'air invisible autour de nous, solidifié par la lumière du soleil. Un arbre est littéralement de l'air sculpté par la lumière. Suivons la vie complète de notre chêne, depuis ce petit gland tombé sur la mousse jusqu'au cœur invisible de ses cellules."
+    },
+    {
+      "id": "demo_sc02_acorn_cutaway",
+      "scene": "SC02",
+      "gap_after_sec": 0.50,
+      "text": "Tout commence sous un tapis de mousse. Pendant tout l'hiver, notre gland a dormi, protégé par sa coque lisse. Ouvrons-le en deux. Presque tout l'intérieur est occupé par deux énormes réserves crème : une véritable batterie remplie d'amidon, un sucre compacté en grains. Tout au bout sommeille l'embryon du futur chêne : une ébauche de racine d'un côté, et de tige de l'autre."
+    },
+    {
+      "id": "demo_sc03_osmosis",
+      "scene": "SC03",
+      "gap_after_sec": 0.50,
+      "text": "Au printemps, la pluie réchauffe et imbibe le sol. L'intérieur de la graine est très sec : l'eau y pénètre aussitôt toute seule pour équilibrer les concentrations. Ce phénomène naturel s'appelle l'osmose. Gorgé d'eau, le gland gonfle comme une éponge jusqu'à faire craquer sa coque. L'embryon se réveille et active de minuscules ciseaux chimiques qui découpent l'amidon en petits sucres. Le chantier démarre."
+    },
+    {
+      "id": "demo_sc04_statoliths",
+      "scene": "SC04",
+      "gap_after_sec": 0.90,
+      "text": "Mais dans le noir absolu sous la terre, comment la racine sait-elle où est le bas ? Regardons dans sa toute petite pointe. À l'intérieur de quelques cellules flottent des billes d'amidon particulièrement lourdes : les statolithes. Elles agissent comme un niveau à bulle. La gravité les fait rouler contre la paroi du dessous, indiquant aussitôt où se trouve le centre de la Terre. Et la racine plonge vers les profondeurs."
+    }
+  ]
+}

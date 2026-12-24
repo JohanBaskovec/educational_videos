@@ -1,0 +1,219 @@
+{
+  "total_dur": 753.172,
+  "sample_rate": 24000,
+  "voice": "fr-fr-tutor-6",
+  "model": "gemini-3.8-flash-tts",
+  "segments": {
+    "sc01a_paradox": {
+      "start": 0.0,
+      "dur": 12.16,
+      "end": 12.16,
+      "gap_after": 0.45,
+      "gap_start": 12.16,
+      "gap_end": 12.61
+    },
+    "sc01b_reveal": {
+      "start": 12.61,
+      "dur": 31.26,
+      "end": 43.87,
+      "gap_after": 0.5,
+      "gap_start": 43.87,
+      "gap_end": 44.37
+    },
+    "sc01c_air_light": {
+      "start": 44.37,
+      "dur": 23.67,
+      "end": 68.04,
+      "gap_after": 0.85,
+      "gap_start": 68.04,
+      "gap_end": 68.89
+    },
+    "sc02_acorn_cutaway": {
+      "start": 68.89,
+      "dur": 32.85,
+      "end": 101.74,
+      "gap_after": 0.45,
+      "gap_start": 101.74,
+      "gap_end": 102.19
+    },
+    "sc03_osmosis_germination": {
+      "start": 102.19,
+      "dur": 25.23,
+      "end": 127.42,
+      "gap_after": 0.45,
+      "gap_start": 127.42,
+      "gap_end": 127.87
+    },
+    "sc04_gravitropism_statoliths": {
+      "start": 127.87,
+      "dur": 41.49,
+      "end": 169.36,
+      "gap_after": 0.45,
+      "gap_start": 169.36,
+      "gap_end": 169.81
+    },
+    "sc05_first_shoot": {
+      "start": 169.81,
+      "dur": 17.95,
+      "end": 187.76,
+      "gap_after": 0.85,
+      "gap_start": 187.76,
+      "gap_end": 188.61
+    },
+    "sc06_roots_minerals": {
+      "start": 188.61,
+      "dur": 39.06,
+      "end": 227.67,
+      "gap_after": 0.45,
+      "gap_start": 227.67,
+      "gap_end": 228.12
+    },
+    "sc07_mycorrhizae": {
+      "start": 228.12,
+      "dur": 22.82,
+      "end": 250.94,
+      "gap_after": 0.5,
+      "gap_start": 250.94,
+      "gap_end": 251.44
+    },
+    "sc08_quiz1_water_height": {
+      "start": 251.44,
+      "dur": 23.66,
+      "end": 275.1,
+      "gap_after": 3.5,
+      "gap_start": 275.1,
+      "gap_end": 278.6,
+      "gap_type": "quiz1_water_height"
+    },
+    "sc09_xylem_tension": {
+      "start": 278.6,
+      "dur": 49.302,
+      "end": 327.902,
+      "gap_after": 0.85,
+      "gap_start": 327.902,
+      "gap_end": 328.752
+    },
+    "sc10_leaf_anatomy": {
+      "start": 328.752,
+      "dur": 29.42,
+      "end": 358.172,
+      "gap_after": 0.45,
+      "gap_start": 358.172,
+      "gap_end": 358.622
+    },
+    "sc11_why_leaves_are_green": {
+      "start": 358.622,
+      "dur": 22.04,
+      "end": 380.662,
+      "gap_after": 0.45,
+      "gap_start": 380.662,
+      "gap_end": 381.112
+    },
+    "sc12_chloroplast_atp": {
+      "start": 381.112,
+      "dur": 37.26,
+      "end": 418.372,
+      "gap_after": 0.45,
+      "gap_start": 418.372,
+      "gap_end": 418.822
+    },
+    "sc13_air_into_wood": {
+      "start": 418.822,
+      "dur": 33.96,
+      "end": 452.782,
+      "gap_after": 0.85,
+      "gap_start": 452.782,
+      "gap_end": 453.632
+    },
+    "sc14_xylem_vs_phloem": {
+      "start": 453.632,
+      "dur": 23.08,
+      "end": 476.712,
+      "gap_after": 0.45,
+      "gap_start": 476.712,
+      "gap_end": 477.162
+    },
+    "sc15_meristems_buds": {
+      "start": 477.162,
+      "dur": 22.4,
+      "end": 499.562,
+      "gap_after": 0.45,
+      "gap_start": 499.562,
+      "gap_end": 500.012
+    },
+    "sc16_turgor_elongation": {
+      "start": 500.012,
+      "dur": 36.21,
+      "end": 536.222,
+      "gap_after": 0.45,
+      "gap_start": 536.222,
+      "gap_end": 536.672
+    },
+    "sc17_cambium_rings": {
+      "start": 536.672,
+      "dur": 38.05,
+      "end": 574.722,
+      "gap_after": 0.85,
+      "gap_start": 574.722,
+      "gap_end": 575.572
+    },
+    "sc18_quiz2_phototropism": {
+      "start": 575.572,
+      "dur": 22.98,
+      "end": 598.552,
+      "gap_after": 3.5,
+      "gap_start": 598.552,
+      "gap_end": 602.052,
+      "gap_type": "quiz2_phototropism"
+    },
+    "sc19_auxin_mechanism": {
+      "start": 602.052,
+      "dur": 22.12,
+      "end": 624.172,
+      "gap_after": 0.45,
+      "gap_start": 624.172,
+      "gap_end": 624.622
+    },
+    "sc20_chemical_language": {
+      "start": 624.622,
+      "dur": 27.83,
+      "end": 652.452,
+      "gap_after": 0.85,
+      "gap_start": 652.452,
+      "gap_end": 653.302
+    },
+    "sc21_autumn_colors": {
+      "start": 653.302,
+      "dur": 30.24,
+      "end": 683.542,
+      "gap_after": 0.45,
+      "gap_start": 683.542,
+      "gap_end": 683.992
+    },
+    "sc22_winter_spring": {
+      "start": 683.992,
+      "dur": 12.88,
+      "end": 696.872,
+      "gap_after": 0.45,
+      "gap_start": 696.872,
+      "gap_end": 697.322
+    },
+    "sc23_flowers_new_acorn": {
+      "start": 697.322,
+      "dur": 23.11,
+      "end": 720.432,
+      "gap_after": 0.7,
+      "gap_start": 720.432,
+      "gap_end": 721.132
+    },
+    "sc24_finale_4_pillars": {
+      "start": 721.132,
+      "dur": 29.54,
+      "end": 750.672,
+      "gap_after": 2.5,
+      "gap_start": 750.672,
+      "gap_end": 753.172,
+      "gap_type": "outro_hold"
+    }
+  }
+}

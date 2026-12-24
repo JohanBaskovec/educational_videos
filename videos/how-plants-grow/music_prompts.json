@@ -1,0 +1,22 @@
+[
+  {
+    "name": "mov1_forest_wonder",
+    "prompt": "Warm cinematic nature documentary orchestral score in the style of BBC The Green Planet and Hans Zimmer, gentle solo cello, warm acoustic piano arpeggios, shimmering string harmonics, light woodwind flute, hopeful wonder of a sunlit ancient oak forest awakening in spring, no vocals, clean studio master, 96 bpm"
+  },
+  {
+    "name": "mov2_subsoil_mystery",
+    "prompt": "Intimate mysterious cinematic nature documentary underscore, warm pizzicato strings, delicate marimba and harp pulses, deep subtle cello drones, soft glass chimes evoking underground roots, glowing mycorrhizal fungal networks and water rising silently through dark earth, curious scientific awe, no vocals, clean studio master, 92 bpm"
+  },
+  {
+    "name": "mov3_solar_cathedral",
+    "prompt": "Luminous radiant cinematic science documentary score, crystalline piano chords, soaring warm string swells, shimmering celesta and airy synth pads, energetic subtle rhythmic pulse evoking golden sunlight streaming through emerald leaves and microscopic molecular ATP turbines spinning inside a chloroplast, uplifting wonder, no vocals, clean studio master, 108 bpm"
+  },
+  {
+    "name": "mov4_hydraulic_growth",
+    "prompt": "Dynamic propulsive cinematic documentary music, warm rhythmic acoustic guitar and staccato cello ostinato, bright brass and woodwind accents, crisp organic percussion pulse evoking sap surging upward, cells inflating under hydraulic pressure, tree rings expanding and shoots turning toward light, playful scientific curiosity, no vocals, clean studio master, 112 bpm"
+  },
+  {
+    "name": "mov5_seasons_finale",
+    "prompt": "Emotional majestic cinematic nature documentary finale, bittersweet golden autumn solo violin and warm piano transitioning into serene winter ambient strings then blooming into a triumphant, heartwarming full orchestral crescendo celebrating the eternal cycle of life in an ancient oak forest, deeply moving BBC Earth ending, no vocals, clean studio master, 88 bpm"
+  }
+]

@@ -7,6 +7,7 @@ c_vulkan/build/
 c_vulkan/electricity_vk
 c_vulkan/youtube_vk
 c_vulkan/speakers_vk
+c_vulkan/plants_vk
 c_vulkan/music_gen
 c_vulkan/sfx_gen
 c_vulkan/shaders/*.spv
@@ -22,6 +23,11 @@ videos/*/voiceover*/*.mp3
 videos/*/voiceover*/*.m4a
 videos/*/voiceover*/segments/
 videos/*/music_lyria4/
+videos/*/plates/
+videos/*/textures/
+videos/*/preview_keyframes*/
+videos/how-plants-grow/assets/*.bmesh
+videos/how-plants-grow/assets/*.cmesh
 videos/how-speakers-work/preview_keyframes/
 videos/how-speakers-work/preview_polished/
 videos/how-speakers-work/preview_v2/
