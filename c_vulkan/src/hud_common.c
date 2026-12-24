@@ -171,21 +171,51 @@ void hud_update_progress_bar_only(cairo_t *cr, double W, double top_h, double bo
 void hud_draw_headline(cairo_t *cr, double W, const char *font_str, const char *markup,
                        double y, double side_pad, float opacity) {
     if (opacity <= 0.01f || !markup) return;
+    PangoFontDescription *fd = hud_get_cached_font(font_str);
+    int wrap_w = (int)((W - side_pad * 2.0) * PANGO_SCALE);
+    int use_group = (opacity < 0.995f);
+
+    if (use_group) cairo_push_group(cr);
+
+    char *plain = NULL;
+    if (pango_parse_markup(markup, -1, 0, NULL, &plain, NULL, NULL) && plain) {
+        PangoLayout *sh = pango_cairo_create_layout(cr);
+        pango_layout_set_font_description(sh, fd);
+        pango_layout_set_alignment(sh, PANGO_ALIGN_CENTER);
+        pango_layout_set_width(sh, wrap_w);
+        pango_layout_set_text(sh, plain, -1);
+
+        static const double ox[4] = { -1.6, 1.6, 0.0, 0.0 };
+        static const double oy[4] = {  0.0, 0.0, -1.4, 1.6 };
+        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.46);
+        for (int i = 0; i < 4; i++) {
+            cairo_move_to(cr, side_pad + ox[i], y + oy[i]);
+            pango_cairo_show_layout(cr, sh);
+        }
+        cairo_move_to(cr, side_pad, y + 3.2);
+        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.78);
+        pango_cairo_show_layout(cr, sh);
+
+        g_object_unref(sh);
+        g_free(plain);
+    }
+
     PangoLayout *hl = pango_cairo_create_layout(cr);
-    pango_layout_set_font_description(hl, hud_get_cached_font(font_str));
+    pango_layout_set_font_description(hl, fd);
     pango_layout_set_alignment(hl, PANGO_ALIGN_CENTER);
-    pango_layout_set_width(hl, (int)((W - side_pad * 2.0) * PANGO_SCALE));
+    pango_layout_set_width(hl, wrap_w);
     pango_layout_set_markup(hl, markup, -1);
 
-    cairo_move_to(cr, side_pad, y + 4.0);
-    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.62 * opacity);
-    pango_cairo_show_layout(cr, hl);
-
     cairo_move_to(cr, side_pad, y);
-    cairo_set_source_rgba(cr, 0.973, 0.980, 0.988, opacity);
+    cairo_set_source_rgba(cr, 0.973, 0.980, 0.988, 1.0);
     pango_cairo_show_layout(cr, hl);
 
     g_object_unref(hl);
+
+    if (use_group) {
+        cairo_pop_group_to_source(cr);
+        cairo_paint_with_alpha(cr, opacity);
+    }
 }
 
 void hud_draw_split_banner(cairo_t *cr, double W, double H, float opacity,

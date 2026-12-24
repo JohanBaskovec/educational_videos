@@ -40,10 +40,13 @@ typedef enum {
     PLT_ANIM_AUXIN_CURVE = 5,     // Animated amber auxin arrows down shaded left + green bend arrow right
     PLT_ANIM_ROOT_BEND = 6,       // Animated downward gravity arrow + curved emerald root growth vector
     PLT_ANIM_CHLORO_DRAIN = 7,    // Animated emerald chlorophyll retreat arrows down leaf midrib
+    PLT_ANIM_ATP_SPIN = 8,        // Live spinning ATP synthase golden rotor arcs + rising cyan protons
+    PLT_ANIM_CHLORO_ABSORB = 9,   // Blue/red light absorbed inside leaf + emerald green reflected upward
 } PltAnimType;
 
 typedef struct {
-    const char *act_label;      // Unused (removed for clean cinema screen)
+    const char *act_label;      // Brief chapter pill shown at start of each Act (fades out cleanly)
+    float act_alpha;            // 0..1 chapter pill opacity
     const char *headline;       // Main title markup
     float headline_alpha;       // 0..1 fade alpha (<=0 treated as 1.0)
     const char *scale_text;     // Unused (right-side scale bar removed)

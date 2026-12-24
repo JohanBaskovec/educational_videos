@@ -1,218 +1,218 @@
 {
-  "total_dur": 753.172,
+  "total_dur": 756.226,
   "sample_rate": 24000,
   "voice": "fr-fr-tutor-6",
   "model": "gemini-3.8-flash-tts",
   "segments": {
     "sc01a_paradox": {
       "start": 0.0,
-      "dur": 12.16,
-      "end": 12.16,
+      "dur": 10.28,
+      "end": 10.28,
       "gap_after": 0.45,
-      "gap_start": 12.16,
-      "gap_end": 12.61
+      "gap_start": 10.28,
+      "gap_end": 10.73
     },
     "sc01b_reveal": {
-      "start": 12.61,
-      "dur": 31.26,
-      "end": 43.87,
+      "start": 10.73,
+      "dur": 30.84,
+      "end": 41.57,
       "gap_after": 0.5,
-      "gap_start": 43.87,
-      "gap_end": 44.37
+      "gap_start": 41.57,
+      "gap_end": 42.07
     },
     "sc01c_air_light": {
-      "start": 44.37,
-      "dur": 23.67,
-      "end": 68.04,
+      "start": 42.07,
+      "dur": 23.57,
+      "end": 65.64,
       "gap_after": 0.85,
-      "gap_start": 68.04,
-      "gap_end": 68.89
+      "gap_start": 65.64,
+      "gap_end": 66.49
     },
     "sc02_acorn_cutaway": {
-      "start": 68.89,
-      "dur": 32.85,
-      "end": 101.74,
+      "start": 66.49,
+      "dur": 28.48,
+      "end": 94.97,
       "gap_after": 0.45,
-      "gap_start": 101.74,
-      "gap_end": 102.19
+      "gap_start": 94.97,
+      "gap_end": 95.42
     },
     "sc03_osmosis_germination": {
-      "start": 102.19,
-      "dur": 25.23,
-      "end": 127.42,
+      "start": 95.42,
+      "dur": 27.16,
+      "end": 122.58,
       "gap_after": 0.45,
-      "gap_start": 127.42,
-      "gap_end": 127.87
+      "gap_start": 122.58,
+      "gap_end": 123.03
     },
     "sc04_gravitropism_statoliths": {
-      "start": 127.87,
-      "dur": 41.49,
-      "end": 169.36,
+      "start": 123.03,
+      "dur": 40.241,
+      "end": 163.271,
       "gap_after": 0.45,
-      "gap_start": 169.36,
-      "gap_end": 169.81
+      "gap_start": 163.271,
+      "gap_end": 163.721
     },
     "sc05_first_shoot": {
-      "start": 169.81,
-      "dur": 17.95,
-      "end": 187.76,
+      "start": 163.721,
+      "dur": 17.59,
+      "end": 181.311,
       "gap_after": 0.85,
-      "gap_start": 187.76,
-      "gap_end": 188.61
+      "gap_start": 181.311,
+      "gap_end": 182.161
     },
     "sc06_roots_minerals": {
-      "start": 188.61,
-      "dur": 39.06,
-      "end": 227.67,
+      "start": 182.161,
+      "dur": 37.68,
+      "end": 219.841,
       "gap_after": 0.45,
-      "gap_start": 227.67,
-      "gap_end": 228.12
+      "gap_start": 219.841,
+      "gap_end": 220.291
     },
     "sc07_mycorrhizae": {
-      "start": 228.12,
-      "dur": 22.82,
-      "end": 250.94,
+      "start": 220.291,
+      "dur": 24.78,
+      "end": 245.071,
       "gap_after": 0.5,
-      "gap_start": 250.94,
-      "gap_end": 251.44
+      "gap_start": 245.071,
+      "gap_end": 245.571
     },
     "sc08_quiz1_water_height": {
-      "start": 251.44,
-      "dur": 23.66,
-      "end": 275.1,
+      "start": 245.571,
+      "dur": 24.3,
+      "end": 269.871,
       "gap_after": 3.5,
-      "gap_start": 275.1,
-      "gap_end": 278.6,
+      "gap_start": 269.871,
+      "gap_end": 273.371,
       "gap_type": "quiz1_water_height"
     },
     "sc09_xylem_tension": {
-      "start": 278.6,
-      "dur": 49.302,
-      "end": 327.902,
+      "start": 273.371,
+      "dur": 49.96,
+      "end": 323.331,
       "gap_after": 0.85,
-      "gap_start": 327.902,
-      "gap_end": 328.752
+      "gap_start": 323.331,
+      "gap_end": 324.181
     },
     "sc10_leaf_anatomy": {
-      "start": 328.752,
-      "dur": 29.42,
-      "end": 358.172,
+      "start": 324.181,
+      "dur": 29.98,
+      "end": 354.161,
       "gap_after": 0.45,
-      "gap_start": 358.172,
-      "gap_end": 358.622
+      "gap_start": 354.161,
+      "gap_end": 354.611
     },
     "sc11_why_leaves_are_green": {
-      "start": 358.622,
-      "dur": 22.04,
-      "end": 380.662,
+      "start": 354.611,
+      "dur": 22.12,
+      "end": 376.731,
       "gap_after": 0.45,
-      "gap_start": 380.662,
-      "gap_end": 381.112
+      "gap_start": 376.731,
+      "gap_end": 377.181
     },
     "sc12_chloroplast_atp": {
-      "start": 381.112,
-      "dur": 37.26,
-      "end": 418.372,
+      "start": 377.181,
+      "dur": 34.1,
+      "end": 411.281,
       "gap_after": 0.45,
-      "gap_start": 418.372,
-      "gap_end": 418.822
+      "gap_start": 411.281,
+      "gap_end": 411.731
     },
     "sc13_air_into_wood": {
-      "start": 418.822,
-      "dur": 33.96,
-      "end": 452.782,
+      "start": 411.731,
+      "dur": 34.68,
+      "end": 446.411,
       "gap_after": 0.85,
-      "gap_start": 452.782,
-      "gap_end": 453.632
+      "gap_start": 446.411,
+      "gap_end": 447.261
     },
     "sc14_xylem_vs_phloem": {
-      "start": 453.632,
-      "dur": 23.08,
-      "end": 476.712,
+      "start": 447.261,
+      "dur": 27.91,
+      "end": 475.171,
       "gap_after": 0.45,
-      "gap_start": 476.712,
-      "gap_end": 477.162
+      "gap_start": 475.171,
+      "gap_end": 475.621
     },
     "sc15_meristems_buds": {
-      "start": 477.162,
-      "dur": 22.4,
-      "end": 499.562,
+      "start": 475.621,
+      "dur": 23.59,
+      "end": 499.211,
       "gap_after": 0.45,
-      "gap_start": 499.562,
-      "gap_end": 500.012
+      "gap_start": 499.211,
+      "gap_end": 499.661
     },
     "sc16_turgor_elongation": {
-      "start": 500.012,
-      "dur": 36.21,
-      "end": 536.222,
+      "start": 499.661,
+      "dur": 33.67,
+      "end": 533.331,
       "gap_after": 0.45,
-      "gap_start": 536.222,
-      "gap_end": 536.672
+      "gap_start": 533.331,
+      "gap_end": 533.781
     },
     "sc17_cambium_rings": {
-      "start": 536.672,
-      "dur": 38.05,
-      "end": 574.722,
+      "start": 533.781,
+      "dur": 34.95,
+      "end": 568.731,
       "gap_after": 0.85,
-      "gap_start": 574.722,
-      "gap_end": 575.572
+      "gap_start": 568.731,
+      "gap_end": 569.581
     },
     "sc18_quiz2_phototropism": {
-      "start": 575.572,
-      "dur": 22.98,
-      "end": 598.552,
+      "start": 569.581,
+      "dur": 21.68,
+      "end": 591.261,
       "gap_after": 3.5,
-      "gap_start": 598.552,
-      "gap_end": 602.052,
+      "gap_start": 591.261,
+      "gap_end": 594.761,
       "gap_type": "quiz2_phototropism"
     },
     "sc19_auxin_mechanism": {
-      "start": 602.052,
-      "dur": 22.12,
-      "end": 624.172,
+      "start": 594.761,
+      "dur": 20.87,
+      "end": 615.631,
       "gap_after": 0.45,
-      "gap_start": 624.172,
-      "gap_end": 624.622
+      "gap_start": 615.631,
+      "gap_end": 616.081
     },
     "sc20_chemical_language": {
-      "start": 624.622,
-      "dur": 27.83,
-      "end": 652.452,
+      "start": 616.081,
+      "dur": 30.05,
+      "end": 646.131,
       "gap_after": 0.85,
-      "gap_start": 652.452,
-      "gap_end": 653.302
+      "gap_start": 646.131,
+      "gap_end": 646.981
     },
     "sc21_autumn_colors": {
-      "start": 653.302,
-      "dur": 30.24,
-      "end": 683.542,
+      "start": 646.981,
+      "dur": 35.53,
+      "end": 682.511,
       "gap_after": 0.45,
-      "gap_start": 683.542,
-      "gap_end": 683.992
+      "gap_start": 682.511,
+      "gap_end": 682.961
     },
     "sc22_winter_spring": {
-      "start": 683.992,
-      "dur": 12.88,
-      "end": 696.872,
+      "start": 682.961,
+      "dur": 14.304,
+      "end": 697.266,
       "gap_after": 0.45,
-      "gap_start": 696.872,
-      "gap_end": 697.322
+      "gap_start": 697.266,
+      "gap_end": 697.716
     },
     "sc23_flowers_new_acorn": {
-      "start": 697.322,
-      "dur": 23.11,
-      "end": 720.432,
+      "start": 697.716,
+      "dur": 24.73,
+      "end": 722.446,
       "gap_after": 0.7,
-      "gap_start": 720.432,
-      "gap_end": 721.132
+      "gap_start": 722.446,
+      "gap_end": 723.146
     },
     "sc24_finale_4_pillars": {
-      "start": 721.132,
-      "dur": 29.54,
-      "end": 750.672,
+      "start": 723.146,
+      "dur": 30.58,
+      "end": 753.726,
       "gap_after": 2.5,
-      "gap_start": 750.672,
-      "gap_end": 753.172,
+      "gap_start": 753.726,
+      "gap_end": 756.226,
       "gap_type": "outro_hold"
     }
   }
