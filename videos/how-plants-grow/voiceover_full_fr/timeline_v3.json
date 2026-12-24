@@ -1,0 +1,112 @@
+{
+  "total_dur": 756.226,
+  "acts": [
+    {
+      "title": "Ouverture — Le paradoxe de Van Helmont",
+      "start": 0.0
+    },
+    {
+      "title": "Acte 1 — Le réveil du gland",
+      "start": 66.49
+    },
+    {
+      "title": "Acte 2 — Racines, mycorhizes & ascension de l'eau",
+      "start": 182.161
+    },
+    {
+      "title": "Acte 3 — La photosynthèse : de l'air sculpté par la lumière",
+      "start": 324.181
+    },
+    {
+      "title": "Acte 4 — Sève, turgescence & cernes du bois",
+      "start": 447.261
+    },
+    {
+      "title": "Acte 5 — Un cerveau sans neurones (hormones & alertes)",
+      "start": 569.581
+    },
+    {
+      "title": "Acte 6 — Saisons, reproduction & les 4 secrets",
+      "start": 646.981
+    }
+  ],
+  "movements": [
+    [
+      0.0,
+      182.161,
+      "mov1_forest_wonder.mp3"
+    ],
+    [
+      182.161,
+      324.181,
+      "mov2_subsoil_mystery.mp3"
+    ],
+    [
+      324.181,
+      447.261,
+      "mov3_solar_cathedral.mp3"
+    ],
+    [
+      447.261,
+      646.981,
+      "mov4_hydraulic_growth.mp3"
+    ],
+    [
+      646.981,
+      756.226,
+      "mov5_seasons_finale.mp3"
+    ]
+  ],
+  "sfx": {
+    "lasers": [
+      [
+        72.221,
+        1.65
+      ],
+      [
+        135.28,
+        1.65
+      ],
+      [
+        202.313,
+        1.65
+      ],
+      [
+        328.306,
+        1.65
+      ],
+      [
+        453.511,
+        1.65
+      ],
+      [
+        537.389,
+        1.65
+      ],
+      [
+        598.675,
+        1.65
+      ],
+      [
+        663.31,
+        1.75
+      ]
+    ],
+    "spring_rain": [
+      95.42,
+      103.612
+    ],
+    "acorn_crack": 108.349,
+    "quiz1": 269.871,
+    "cavitation_click": 319.574,
+    "shimmer_chloro": 377.181,
+    "shimmer_atp": 399.958,
+    "quiz2": 591.261,
+    "leaf_drop": 675.06,
+    "pollen_wind": [
+      697.716,
+      704.862
+    ],
+    "shimmer_finale": 723.146
+  }
+}

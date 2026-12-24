@@ -153,17 +153,24 @@ void main() {
         }
     }
 
-    // 3) Cinema Color Grading + Tone Mapping + Delicate Lens Vignette
+    // 3) Cinema Color Grading + Tone Mapping + Delicate Lens Vignette (fast exact 2-sqrt sRGB!)
     vec3 srgb;
     if (frame.dofParams.x < 0.0) {
         // 2.5D Studio Plate mode: preserve exact path-traced plate fidelity & roll off additive HDR particle bloom cleanly!
-        vec3 rolled = col / (1.0 + max(col - 0.90, 0.0) * 0.48);
-        srgb = pow(clamp(rolled, 0.0, 1.0), vec3(1.0 / 2.2));
+        vec3 rolled = clamp(col / (1.0 + max(col - 0.90, 0.0) * 0.48), 0.0, 1.0);
+        vec3 s1 = sqrt(rolled);
+        vec3 s2 = sqrt(s1);
+        vec3 s3 = sqrt(s2);
+        srgb = 0.585122381 * s1 + 0.783140355 * s2 - 0.368262736 * s3;
         vec2 vig = (inUV - 0.5) * vec2(1.35, 1.10);
         srgb *= (1.0 - 0.07 * dot(vig, vig));
     } else {
         col = acesFilm(col * 1.04);
-        srgb = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+        vec3 c0 = max(col, vec3(0.0));
+        vec3 s1 = sqrt(c0);
+        vec3 s2 = sqrt(s1);
+        vec3 s3 = sqrt(s2);
+        srgb = 0.585122381 * s1 + 0.783140355 * s2 - 0.368262736 * s3;
         vec2 vig = (inUV - 0.5) * vec2(1.45, 1.15);
         srgb *= (1.0 - 0.14 * dot(vig, vig));
     }

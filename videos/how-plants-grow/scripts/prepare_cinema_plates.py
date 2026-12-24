@@ -141,6 +141,7 @@ PLATES = [
     ("p_sc20e_neighbor_oak",        "p_sc20e_neighbor_oak"),
     ("p_sc21e_frost_threat",        "p_sc21e_frost_threat"),
     ("p_sc21f_chlorophyll_drain",   "p_sc21f_chlorophyll_drain"),
+    ("p_sc13e_wood_from_air",       "p_sc13e_wood_from_air"),
 ]
 
 

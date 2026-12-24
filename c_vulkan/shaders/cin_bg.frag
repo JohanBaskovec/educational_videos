@@ -68,7 +68,8 @@ void main() {
         srgb = texture(uBackdrop, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
     }
 
-    vec3 lin = pow(max(srgb, vec3(0.0)), vec3(2.2));
+    vec3 s0 = max(srgb, vec3(0.0));
+    vec3 lin = s0 * (s0 * (s0 * 0.305306011 + 0.682171111) + 0.012522878);
 
     // Delicate living atmospheric light shimmer
     if (mode > 3.5) {
